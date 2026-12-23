@@ -122,6 +122,7 @@ fun PatcherRuntimePluginsSettingsScreen(
     val pluginStates by viewModel.runtimePluginStates.collectAsStateWithLifecycle(emptyMap())
     val availableVersions by viewModel.availableRuntimeVersions.collectAsStateWithLifecycle(emptyMap())
     val sourceStates by viewModel.runtimePluginSourceStates.collectAsStateWithLifecycle(emptyMap())
+    val supportInstalled by viewModel.supportInstalled.collectAsStateWithLifecycle(false)
     val loadedRuntimes by viewModel.loadedRuntimes.collectAsStateWithLifecycle(emptyMap())
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     val remoteSourceBusyState = viewModel.remoteSourceBusyState
@@ -203,7 +204,12 @@ fun PatcherRuntimePluginsSettingsScreen(
                 }
                 if (sourceStates.isEmpty() && pluginStates.isEmpty()) {
                     item {
-                        EmptyRuntimeText(stringResource(R.string.patcher_runtime_no_installed_plugins))
+                        EmptyRuntimeText(
+                            stringResource(
+                                if (supportInstalled) R.string.patcher_runtime_support_only
+                                else R.string.patcher_runtime_no_installed_plugins
+                            )
+                        )
                     }
                 }
                 item {

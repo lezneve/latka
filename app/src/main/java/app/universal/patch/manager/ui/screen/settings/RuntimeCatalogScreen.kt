@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Extension
@@ -55,7 +54,6 @@ fun RuntimeCatalogScreen(
     val sizeKnown = pending.all { it.id in viewModel.catalogReleases }
     val size = pending.sumOf { viewModel.catalogReleases[it.id]?.manifest?.size ?: 0L }
     val step = required.indexOfFirst { it.id == progress?.catalogId }
-    var showMenu by remember { mutableStateOf(false) }
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
         it?.let(viewModel::importRuntimeFile)
     }
@@ -69,21 +67,6 @@ fun RuntimeCatalogScreen(
                 actions = {
                     IconButton(enabled = !busy && !viewModel.catalogLoading, onClick = { viewModel.refreshCatalog() }) {
                         Icon(Icons.Default.Refresh, stringResource(R.string.runtime_catalog_refresh))
-                    }
-                    Box {
-                        IconButton(enabled = !busy, onClick = { showMenu = true }) {
-                            Icon(Icons.Default.MoreVert, stringResource(R.string.runtime_catalog_more))
-                        }
-                        DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.runtime_catalog_import_file)) },
-                                enabled = !busy,
-                                onClick = {
-                                    showMenu = false
-                                    filePicker.launch(arrayOf("application/vnd.android.package-archive", "application/octet-stream"))
-                                }
-                            )
-                        }
                     }
                 }
             )
@@ -168,6 +151,16 @@ fun RuntimeCatalogScreen(
                     selected = item.id in selected, busy = busy,
                     progress = progress?.takeIf { it.catalogId == item.id }, viewModel = viewModel
                 )
+            }
+            // For APKs downloaded by hand: the catalog may be unreachable.
+            item {
+                OutlinedButton(
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).heightIn(min = 48.dp),
+                    onClick = {
+                        filePicker.launch(arrayOf("application/vnd.android.package-archive", "application/octet-stream"))
+                    }
+                ) { Text(stringResource(R.string.runtime_catalog_import_file)) }
             }
         }
     }

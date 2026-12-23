@@ -12,7 +12,7 @@ val embeddedJvms = mapOf(
     "arm64-v8a" to ("aarch64" to "eb40bfc0f032fc2850c47d6d6dfeadd8aaa482ac67e0f20e65cc414596c4b5f3"),
     "armeabi-v7a" to ("arm" to "5278a39d0db903e341d0c8a5b71587b9e7a7457ca02d7eca6fe784721329a186"),
     "x86_64" to ("x86_64" to "909a4e87c7b7c1ac4b589a2765c623707f30182e6eef273ca8127d3604515303")
-)
+).filterKeys { it == "arm64-v8a" || (it == "x86_64" && providers.gradleProperty("emulator").isPresent) }
 
 /**
  * The modules patching can reach: what the patcher and its libraries use, plus what ART offers patches

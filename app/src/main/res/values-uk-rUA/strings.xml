@@ -1934,7 +1934,8 @@
     <string name="patcher_runtime_plugins_section">Плагіни Runtime</string>
     <string name="patcher_runtime_managed_sources">Керовані джерела</string>
     <string name="patcher_runtime_installed_plugins">Встановлені плагіни runtime</string>
-    <string name="patcher_runtime_no_installed_plugins">Немає встановлено APKs плагіну runtime</string>
+    <string name="patcher_runtime_no_installed_plugins">Ще немає жодного рушія</string>
+    <string name="patcher_runtime_support_only">Допоміжний пакет встановлено. Тепер додайте рушій, наприклад Morphe.</string>
     <string name="patcher_runtime_available">Доступні runtimes</string>
     <string name="patcher_runtime_available_yes">Доступно</string>
     <string name="patcher_runtime_available_no">Відсутній</string>

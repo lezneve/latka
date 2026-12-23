@@ -74,7 +74,7 @@ val shrunkHostJar = tasks.register<ShrinkJarTask>("shrinkHostJar") {
     description = "Shrinks the isolated JVM host while retaining patch bundle APIs."
     inputJar.set(hostJar.flatMap { it.archiveFile })
     rules.from(rootProject.file("jvm-host/host-rules.pro"))
-    excludes.addAll("META-INF/proguard/**", "META-INF/com.android.tools/**", "META-INF/maven/**")
+    excludes.addAll("prebuilt/linux/**", "prebuilt/windows/**", "prebuilt/macosx/**", "META-INF/proguard/**", "META-INF/com.android.tools/**", "META-INF/maven/**")
     jdk.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(17)) })
     proguardClasspath.from(proguard)
     restoreFrameworks.set(true)

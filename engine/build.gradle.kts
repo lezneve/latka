@@ -21,6 +21,24 @@ allprojects {
 }
 
 
+// latka targets arm64 only; -Pemulator adds x86_64 for testing on an emulator.
+val shippedAbis = if (providers.gradleProperty("emulator").isPresent) listOf("arm64-v8a", "x86_64") else listOf("arm64-v8a")
+
+// Libraries carry desktop tools and native code for every platform. None of it runs on the phone.
+subprojects {
+    plugins.withId("com.android.application") {
+        extensions.configure<com.android.build.api.dsl.ApplicationExtension> {
+            // One icon for every engine APK.
+            sourceSets.getByName("main").res.directories.add(rootProject.file("shared/icon/res").path)
+            packaging {
+                resources.excludes += listOf("prebuilt/linux/**", "prebuilt/windows/**", "prebuilt/macosx/**", "win32-x86/**", "win32-x86-64/**")
+                listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64").filterNot { it in shippedAbis }
+                    .forEach { jniLibs.excludes += "lib/$it/**" }
+            }
+        }
+    }
+}
+
 // Verify runtime payload boundaries during the release build itself.
 subprojects {
     plugins.withId("com.android.application") {
@@ -47,7 +65,7 @@ subprojects {
                         }
                         if (project.name == "shared-support") {
                             check((zip.getEntry("assets/jvm/modules.xz")?.size ?: 0L) > 0) { "Missing or empty JVM module image" }
-                            listOf("arm64-v8a", "armeabi-v7a", "x86_64").forEach { abi ->
+                            shippedAbis.forEach { abi ->
                                 val image = "assets/jvm/bionic-jdk-25.0.5.1-3/$abi.zip.xz"
                                 check((zip.getEntry(image)?.size ?: 0L) > 0) { "Missing or empty JVM image at $image" }
                                 if (abi != "arm64-v8a") {

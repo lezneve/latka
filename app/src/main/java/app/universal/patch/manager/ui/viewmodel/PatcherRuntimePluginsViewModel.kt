@@ -159,6 +159,10 @@ class PatcherRuntimePluginsViewModel(
     val runtimePluginStates = runtimePluginRepository.pluginStates.map { states ->
         states.filter { (packageName, state) -> !isInternalRuntimePlugin(packageName, state) }
     }
+    /** The support package is hidden from the engine list, so the screen has to say it is there. */
+    val supportInstalled = runtimePluginRepository.pluginStates.map { states ->
+        states.any { (packageName, state) -> isInternalRuntimePlugin(packageName, state) }
+    }
     val runtimePluginSourceStates = runtimePluginRepository.sourceStates.map { states ->
         val support = states.values.preferredSharedSupportSource()
         states.filterValues { !it.isInternalSupport || it == support }

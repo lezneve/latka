@@ -1879,7 +1879,8 @@ Details: %2$s</string>
     <string name="patcher_runtime_plugins_section">Runtime plugins</string>
     <string name="patcher_runtime_managed_sources">Managed sources</string>
     <string name="patcher_runtime_installed_plugins">Installed runtime plugins</string>
-    <string name="patcher_runtime_no_installed_plugins">No runtime plugin APKs installed</string>
+    <string name="patcher_runtime_no_installed_plugins">No engines installed yet</string>
+    <string name="patcher_runtime_support_only">The support package is installed. Now add an engine, for example Morphe.</string>
     <string name="patcher_runtime_available">Available runtimes</string>
     <string name="patcher_runtime_available_yes">Available</string>
     <string name="patcher_runtime_available_no">Missing</string>
