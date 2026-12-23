@@ -129,6 +129,8 @@ import app.universal.patch.manager.ui.component.AppIcon
 import app.universal.patch.manager.ui.component.FlatActionRow
 import app.universal.patch.manager.ui.component.FlatDivider
 import app.universal.patch.manager.ui.component.FlatNoticeRow
+import app.universal.patch.manager.ui.component.patcher.PreflightNotices
+import app.universal.patch.manager.patcher.patch.isGmsCoreSupportKey
 import app.universal.patch.manager.ui.component.PrimaryActionButton
 import app.universal.patch.manager.ui.component.CenteredDialogTitle
 
@@ -700,6 +702,11 @@ fun SelectedAppInfoScreen(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                 )
             }
+
+            PreflightNotices(
+                needsMicroG = !vm.usingMountInstall &&
+                    patches.values.any { keys -> keys.any { it.isGmsCoreSupportKey() } }
+            )
 
             if (!hasAnyEngine) {
                 FlatNoticeRow(

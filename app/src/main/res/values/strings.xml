@@ -2462,4 +2462,6 @@ Details: %2$s</string>
     <string name="failed_patch_title">A patch failed</string>
     <string name="failed_patch_retry">Retry without it</string>
     <string name="update_patched_app">Update</string>
+    <string name="preflight_low_storage">Only %1$s free. Patching may not finish.</string>
+    <string name="preflight_microg">MicroG is not installed. The patched app will not start without it.</string>
 </resources>

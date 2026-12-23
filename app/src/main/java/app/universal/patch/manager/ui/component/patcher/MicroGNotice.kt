@@ -30,7 +30,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
-private const val MICROG_DOWNLOAD_URL = "https://github.com/MorpheApp/MicroG-RE/releases/latest"
+internal const val MICROG_DOWNLOAD_URL = "https://github.com/MorpheApp/MicroG-RE/releases/latest"
+/** The package the GmsCore support patches point at unless the user changes it. */
+internal const val DEFAULT_MICROG_PACKAGE = "app.revanced.android.gms"
 
 /** Shown after a successful run when the patched app needs MicroG and the device has none. */
 @Composable
@@ -84,5 +86,5 @@ private fun Context.isMicroGMissing(apk: File): Boolean {
     }.getOrNull()?.applicationInfo?.metaData ?: return false
     val required = requiredMicroG(metaData.keySet().associateWith { metaData.getString(it) })
         ?: return false
-    return runCatching { packageManager.getPackageInfo(required, 0) }.isFailure
+    return !isInstalled(required)
 }

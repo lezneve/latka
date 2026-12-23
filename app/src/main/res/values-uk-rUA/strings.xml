@@ -2522,4 +2522,6 @@
     <string name="failed_patch_title">Патч не накладається</string>
     <string name="failed_patch_retry">Повторити без нього</string>
     <string name="update_patched_app">Оновити</string>
+    <string name="preflight_low_storage">Вільно лише %1$s. Патч може не завершитися.</string>
+    <string name="preflight_microg">Немає MicroG: без нього пропатчений застосунок не запуститься.</string>
 </resources>
