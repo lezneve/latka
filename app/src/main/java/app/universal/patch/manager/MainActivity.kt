@@ -48,8 +48,6 @@ import app.universal.patch.manager.data.room.profile.PatchProfilePayload
 import app.universal.patch.manager.domain.batch.ManualBatchPatchQueue
 import app.universal.patch.manager.domain.repository.resolvePatchProfileAppVersion
 import app.universal.patch.manager.util.LocalPreventAccidentalTouching
-import app.universal.patch.manager.ui.model.navigation.Announcement
-import app.universal.patch.manager.ui.model.navigation.Announcements
 import app.universal.patch.manager.ui.model.navigation.AppSelector
 import app.universal.patch.manager.ui.model.navigation.BatchPatchDetails
 import app.universal.patch.manager.ui.model.navigation.BatchPatcher
@@ -65,8 +63,6 @@ import app.universal.patch.manager.ui.model.navigation.SelectedApplicationInfo
 import app.universal.patch.manager.ui.model.navigation.Settings
 import app.universal.patch.manager.ui.model.navigation.Update
 import app.universal.patch.manager.ui.model.SelectedApp
-import app.universal.patch.manager.ui.screen.AnnouncementScreen
-import app.universal.patch.manager.ui.screen.AnnouncementsScreen
 import app.universal.patch.manager.ui.screen.AppSelectorScreen
 import app.universal.patch.manager.ui.screen.BatchPatchDetailsScreen
 import app.universal.patch.manager.ui.screen.BatchPatcherHostEffects
@@ -310,16 +306,6 @@ private fun ReVancedManager(
         }
     }
 
-    EventEffect(vm.announcementDeepLinkFlow) { announcement ->
-        dashboardVm.markAnnouncementRead(announcement.id)
-        navController.navigateComplex(
-            Announcement,
-            announcement
-        ) {
-            launchSingleTop = true
-        }
-    }
-
     // Code adapted from Morphe, see third-party/NOTICE for more information
     // https://github.com/MorpheApp/morphe-manager/blob/6688aa17ea35b5ab398a3c1922be13626290cbf1/app/src/main/java/app/morphe/manager/MainActivity.kt#L222-L228
     EventEffect(vm.patchBundleFileIntentFlow) { patchBundleFileIntent ->
@@ -419,11 +405,6 @@ private fun ReVancedManager(
                 onUpdateClick = {
                     navController.navigate(Update())
                 },
-                onAnnouncementsClick = {
-                    navController.navigate(Announcements) {
-                        launchSingleTop = true
-                    }
-                },
                 onDownloaderPluginClick = {
                     navController.navigate(Settings.Downloads)
                 },
@@ -462,14 +443,6 @@ private fun ReVancedManager(
                                 requestId = requestId
                             )
                         )
-                    }
-                },
-                onAnnouncementClick = { announcement ->
-                    navController.navigateComplex(
-                        Announcement,
-                        announcement
-                    ) {
-                        launchSingleTop = true
                     }
                 },
                 onProfileLaunch = { launchData ->
@@ -724,27 +697,6 @@ private fun ReVancedManager(
             UpdateScreen(
                 onBackClick = navController::popBackStack,
                 vm = koinViewModel { parametersOf(data.downloadOnScreenEntry) }
-            )
-        }
-
-        composable<Announcements> {
-            AnnouncementsScreen(
-                onBackClick = navController::popBackStack,
-                onAnnouncementClick = { announcement ->
-                    navController.navigateComplex(
-                        Announcement,
-                        announcement
-                    ) {
-                        launchSingleTop = true
-                    }
-                }
-            )
-        }
-
-        composable<Announcement> {
-            AnnouncementScreen(
-                onBackClick = navController::popBackStack,
-                announcement = it.getComplexArg()
             )
         }
 

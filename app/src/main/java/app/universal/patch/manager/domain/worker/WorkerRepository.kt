@@ -21,7 +21,6 @@ import androidx.work.WorkManager
 import app.universal.patch.manager.R
 import app.universal.patch.manager.domain.manager.AutoClearCacheInterval
 import app.universal.patch.manager.domain.manager.SearchForUpdatesBackgroundInterval
-import app.universal.patch.manager.patcher.worker.AnnouncementNotificationWorker
 import app.universal.patch.manager.patcher.worker.AutoClearCacheWorker
 import app.universal.patch.manager.patcher.worker.BundleUpdateNotificationWorker
 import app.universal.patch.manager.patcher.worker.ManagerUpdateNotificationWorker
@@ -43,11 +42,9 @@ class WorkerRepository(app: Application) {
     private companion object {
         private const val BUNDLE_UPDATE_WORK_ID = "BundleUpdateNotificationWork"
         private const val MANAGER_UPDATE_WORK_ID = "ManagerUpdateNotificationWork"
-        private const val ANNOUNCEMENT_WORK_ID = "AnnouncementNotificationWork"
         private const val AUTO_CLEAR_CACHE_WORK_ID = "AutoClearCacheWork"
         private const val BUNDLE_UPDATE_IMMEDIATE_WORK_ID = "BundleUpdateNotificationWorkImmediate"
         private const val MANAGER_UPDATE_IMMEDIATE_WORK_ID = "ManagerUpdateNotificationWorkImmediate"
-        private const val ANNOUNCEMENT_IMMEDIATE_WORK_ID = "AnnouncementNotificationWorkImmediate"
         private const val AUTO_CLEAR_CACHE_IMMEDIATE_WORK_ID = "AutoClearCacheWorkImmediate"
     }
 
@@ -348,60 +345,6 @@ class WorkerRepository(app: Application) {
         )
     }
 
-    fun scheduleAnnouncementNotificationWork(
-        announcementUpdateTime: SearchForUpdatesBackgroundInterval
-    ) {
-        val workId = ANNOUNCEMENT_WORK_ID
-        if (announcementUpdateTime == SearchForUpdatesBackgroundInterval.NEVER) {
-            workManager.cancelUniqueWork(workId)
-            Log.d("WorkManager", "Cancelled job with workId $workId.")
-            return
-        }
-
-        val workRequest =
-            PeriodicWorkRequestBuilder<AnnouncementNotificationWorker>(
-                announcementUpdateTime.value,
-                TimeUnit.MINUTES
-            ).build()
-
-        workManager.enqueueUniquePeriodicWork(
-            workId,
-            ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE,
-            workRequest
-        )
-        Log.d(
-            "WorkManager",
-            "Periodic work $workId updated with time ${announcementUpdateTime.value}."
-        )
-    }
-
-    fun ensureAnnouncementNotificationWork(
-        announcementUpdateTime: SearchForUpdatesBackgroundInterval
-    ) {
-        val workId = ANNOUNCEMENT_WORK_ID
-        if (announcementUpdateTime == SearchForUpdatesBackgroundInterval.NEVER) {
-            workManager.cancelUniqueWork(workId)
-            Log.d("WorkManager", "Cancelled job with workId $workId.")
-            return
-        }
-
-        val workRequest =
-            PeriodicWorkRequestBuilder<AnnouncementNotificationWorker>(
-                announcementUpdateTime.value,
-                TimeUnit.MINUTES
-            ).build()
-
-        workManager.enqueueUniquePeriodicWork(
-            workId,
-            ExistingPeriodicWorkPolicy.UPDATE,
-            workRequest
-        )
-        Log.d(
-            "WorkManager",
-            "Periodic work $workId reconciled with time ${announcementUpdateTime.value}."
-        )
-    }
-
     fun launchBundleUpdateNotificationNow(): UUID {
         val request = OneTimeWorkRequest.Builder(BundleUpdateNotificationWorker::class.java)
             .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
@@ -420,18 +363,6 @@ class WorkerRepository(app: Application) {
             .build()
         workManager.enqueueUniqueWork(
             MANAGER_UPDATE_IMMEDIATE_WORK_ID,
-            ExistingWorkPolicy.REPLACE,
-            request
-        )
-        return request.id
-    }
-
-    fun launchAnnouncementNotificationNow(): UUID {
-        val request = OneTimeWorkRequest.Builder(AnnouncementNotificationWorker::class.java)
-            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
-            .build()
-        workManager.enqueueUniqueWork(
-            ANNOUNCEMENT_IMMEDIATE_WORK_ID,
             ExistingWorkPolicy.REPLACE,
             request
         )

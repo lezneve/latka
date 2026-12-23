@@ -16,7 +16,6 @@ class ImportExportPermissionTest {
             importedBackgroundWorkNeedsNotifications(
                 bundleInterval = SearchForUpdatesBackgroundInterval.NEVER,
                 managerInterval = SearchForUpdatesBackgroundInterval.NEVER,
-                announcementInterval = SearchForUpdatesBackgroundInterval.NEVER,
                 autoClearCacheInterval = AutoClearCacheInterval.NEVER,
                 deliveryMode = BundleUpdateDeliveryMode.AUTO,
                 autoPatchEnabled = true
@@ -52,7 +51,6 @@ class ImportExportPermissionTest {
             importedBackgroundWorkNeedsNotifications(
                 bundleInterval = SearchForUpdatesBackgroundInterval.NEVER,
                 managerInterval = SearchForUpdatesBackgroundInterval.NEVER,
-                announcementInterval = SearchForUpdatesBackgroundInterval.NEVER,
                 autoClearCacheInterval = AutoClearCacheInterval.NEVER,
                 deliveryMode = BundleUpdateDeliveryMode.AUTO,
                 autoPatchEnabled = false

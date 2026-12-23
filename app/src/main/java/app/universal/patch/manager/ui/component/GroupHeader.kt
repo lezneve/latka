@@ -68,7 +68,6 @@ object SettingsSectionIcons {
     val UpdateChecks: ImageVector = Icons.Outlined.Update
     val BundleChangelogHistory: ImageVector = Icons.Outlined.History
     val BackgroundUpdates: ImageVector = Icons.Outlined.Update
-    val Announcements: ImageVector = Icons.Outlined.NotificationsActive
 }
 
 @Composable

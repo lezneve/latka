@@ -162,7 +162,6 @@ import app.universal.patch.manager.domain.installer.InstallerManager
 import app.universal.patch.manager.domain.manager.PreferencesManager
 import app.universal.patch.manager.domain.batch.selectedBatchTargetIdentifiers
 import app.universal.patch.manager.patcher.aapt.Aapt
-import app.universal.patch.manager.ui.model.navigation.Announcement
 import app.universal.patch.manager.ui.component.AlertDialogExtended
 import app.universal.patch.manager.ui.component.AppIcon
 import app.universal.patch.manager.ui.component.AppLabel
@@ -278,14 +277,12 @@ fun DashboardScreen(
     onStorageSelect: (SelectedApp.Local) -> Unit,
     onSettingsClick: () -> Unit,
     onUpdateClick: () -> Unit,
-    onAnnouncementsClick: () -> Unit,
     onDownloaderPluginClick: () -> Unit,
     onPatcherRuntimePluginClick: () -> Unit,
     onBundleDiscoveryClick: () -> Unit,
     onAppClick: (String, InstalledAppAction?) -> Unit,
     onBatchPatch: (List<String>) -> Unit,
     onUpdatePatchedApp: (List<String>) -> Unit,
-    onAnnouncementClick: (Announcement.Payload) -> Unit,
     onProfileLaunch: (PatchProfileLaunchData) -> Unit,
     bundleDeepLink: BundleDeepLink? = null,
     onBundleDeepLinkConsumed: () -> Unit = {},
@@ -316,7 +313,6 @@ fun DashboardScreen(
     val viewedManagerUpdateVersion by prefs.viewedManagerUpdateVersion.getAsState()
     val showManagerUpdateChangelog by prefs.showManagerUpdateChangelog.getAsState()
     val useCustomFilePicker by prefs.useCustomFilePicker.getAsState()
-    val announcementSystemEnabled by prefs.announcementSystemEnabled.getAsState()
     val exportFormat by prefs.patchedAppExportFormat.getAsState()
     val dashboardApkInputDirectory by prefs.dashboardApkInputLastDirectory.getAsState()
     val dashboardQuickExportDirectory by prefs.dashboardQuickExportLastDirectory.getAsState()
@@ -454,12 +450,6 @@ fun DashboardScreen(
         }
     }
 
-    LaunchedEffect(announcementSystemEnabled) {
-        if (announcementSystemEnabled) {
-            vm.refreshAnnouncements(forceRefresh = true)
-        }
-    }
-
     InterceptBackHandler(
         enabled = activeDashboardPage != DashboardPage.HOME || appsSelectionActive || bundlesSelectable
     ) {
@@ -492,15 +482,11 @@ fun DashboardScreen(
     DisposableEffect(
         lifecycleOwner,
         installedAppsViewModel,
-        announcementSystemEnabled,
         vm,
     ) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 installedAppsViewModel.refreshDeviceAndMountState()
-                if (announcementSystemEnabled) {
-                    vm.refreshAnnouncements(forceRefresh = true)
-                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -1961,22 +1947,6 @@ fun DashboardScreen(
                         AppTopBar(
                             title = topBarTitle,
                             actions = {
-                                if (uiPage == DashboardPage.HOME && announcementSystemEnabled) {
-                                    IconButton(onClick = onAnnouncementsClick) {
-                                        BadgedBox(
-                                            badge = {
-                                                if (vm.unreadAnnouncement != null) {
-                                                    Badge(modifier = Modifier.size(6.dp))
-                                                }
-                                            }
-                                        ) {
-                                            Icon(
-                                                Icons.Outlined.Notifications,
-                                                stringResource(R.string.announcements)
-                                            )
-                                        }
-                                    }
-                                }
                                 if (uiPage == DashboardPage.SOURCES) {
                                     IconButton(
                                         onClick = {
@@ -2132,7 +2102,6 @@ fun DashboardScreen(
                             appInputEnabled = appInputEnabled,
                             updatedManagerVersion = vm.updatedManagerVersion,
                             newPluginNotifications = newPluginNotifications,
-                            unreadAnnouncement = if (announcementSystemEnabled) vm.unreadAnnouncement else null,
                             onStartPatching = { attemptAppInput(onAppSelectorClick) },
                             onAppClick = { packageName -> onAppClick(packageName, null) },
                             onViewAllApps = { selectPage(DashboardPage.APPS) },
@@ -2142,8 +2111,6 @@ fun DashboardScreen(
                             onOpenDownloaderPlugins = onDownloaderPluginClick,
                             onDismissDownloaderPlugins = vm::ignoreNewDownloaderPlugins,
                             onDismissRuntimePlugins = vm::ignoreNewPatcherRuntimePlugins,
-                            onViewAnnouncement = onAnnouncementClick,
-                            onDismissAnnouncement = vm::markUnreadAnnouncementRead
                         )
                     }
 

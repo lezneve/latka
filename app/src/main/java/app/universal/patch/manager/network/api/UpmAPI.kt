@@ -188,12 +188,6 @@ class UpmAPI(
         )
     }
 
-    suspend fun getAnnouncements(): APIResponse<List<ReVancedAnnouncement>> =
-        apiRequest("announcements", version = "v5")
-
-    suspend fun getAnnouncementTags(): APIResponse<List<ReVancedAnnouncementTag>> =
-        apiRequest("announcements/tags")
-
     suspend fun getRepositoryReleaseHistory(
         repoUrl: String,
         prerelease: Boolean? = null,

@@ -27,7 +27,6 @@ val viewModelModule = module {
     viewModelOf(::DownloadsViewModel)
     viewModelOf(::DownloaderCatalogViewModel)
     viewModelOf(::PatcherRuntimePluginsViewModel)
-    viewModelOf(::AnnouncementsViewModel)
     viewModelOf(::InstalledAppsViewModel)
     viewModelOf(::InstalledAppInfoViewModel)
     viewModelOf(::BundleListViewModel)

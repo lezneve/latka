@@ -262,7 +262,6 @@ internal fun importedPermissionsDeferAutoPatchWork(
 internal fun importedBackgroundWorkNeedsNotifications(
     bundleInterval: SearchForUpdatesBackgroundInterval,
     managerInterval: SearchForUpdatesBackgroundInterval,
-    announcementInterval: SearchForUpdatesBackgroundInterval,
     autoClearCacheInterval: AutoClearCacheInterval,
     deliveryMode: BundleUpdateDeliveryMode,
     autoPatchEnabled: Boolean,
@@ -271,7 +270,6 @@ internal fun importedBackgroundWorkNeedsNotifications(
     runtimeInterval != SearchForUpdatesBackgroundInterval.NEVER ||
     bundleInterval != SearchForUpdatesBackgroundInterval.NEVER ||
     managerInterval != SearchForUpdatesBackgroundInterval.NEVER ||
-    announcementInterval != SearchForUpdatesBackgroundInterval.NEVER ||
     autoClearCacheInterval != AutoClearCacheInterval.NEVER ||
     (
         deliveryMode == BundleUpdateDeliveryMode.WEBSOCKET_PREFERRED &&
@@ -300,7 +298,6 @@ class ImportExportViewModel(
         val runtimeInterval: SearchForUpdatesBackgroundInterval,
         val bundleInterval: SearchForUpdatesBackgroundInterval,
         val managerInterval: SearchForUpdatesBackgroundInterval,
-        val announcementInterval: SearchForUpdatesBackgroundInterval,
         val autoClearCacheInterval: AutoClearCacheInterval,
         val deliveryMode: BundleUpdateDeliveryMode,
         val autoPatchEnabled: Boolean,
@@ -1714,7 +1711,6 @@ class ImportExportViewModel(
 
         preferencesManager.importSettings(
             PreferencesManager.SettingsSnapshot(
-                announcementPushNotificationInterval = rollback.announcementInterval,
                 backgroundRuntimeUpdateInterval = rollback.runtimeInterval,
                 autoClearCacheInterval = rollback.autoClearCacheInterval,
                 searchForUpdatesBackgroundInterval = rollback.bundleInterval,
@@ -1737,13 +1733,6 @@ class ImportExportViewModel(
         workerRepository.scheduleManagerUpdateNotificationWork(
             preferencesManager.searchForManagerUpdatesBackgroundInterval.get()
         )
-        workerRepository.scheduleAnnouncementNotificationWork(
-            if (preferencesManager.announcementSystemEnabled.get()) {
-                preferencesManager.announcementPushNotificationInterval.get()
-            } else {
-                SearchForUpdatesBackgroundInterval.NEVER
-            }
-        )
         workerRepository.scheduleAutoClearCacheWork(
             preferencesManager.autoClearCacheInterval.get()
         )
@@ -1755,9 +1744,6 @@ class ImportExportViewModel(
             SearchForUpdatesBackgroundInterval.NEVER
         )
         workerRepository.scheduleManagerUpdateNotificationWork(
-            SearchForUpdatesBackgroundInterval.NEVER
-        )
-        workerRepository.scheduleAnnouncementNotificationWork(
             SearchForUpdatesBackgroundInterval.NEVER
         )
         workerRepository.scheduleAutoClearCacheWork(AutoClearCacheInterval.NEVER)
@@ -1798,11 +1784,6 @@ class ImportExportViewModel(
         val needsStoragePermission = preferencesManager.useCustomFilePicker.get()
         val bundleInterval = preferencesManager.searchForUpdatesBackgroundInterval.get()
         val managerInterval = preferencesManager.searchForManagerUpdatesBackgroundInterval.get()
-        val announcementInterval = if (preferencesManager.announcementSystemEnabled.get()) {
-            preferencesManager.announcementPushNotificationInterval.get()
-        } else {
-            SearchForUpdatesBackgroundInterval.NEVER
-        }
         val autoClearCacheInterval = preferencesManager.autoClearCacheInterval.get()
         val deliveryMode = preferencesManager.bundleUpdateDeliveryMode.get()
         val deferred = deferredImportedAutoPatchSettings
@@ -1825,7 +1806,6 @@ class ImportExportViewModel(
             runtimeInterval = preferencesManager.backgroundRuntimeUpdateInterval.get(),
             bundleInterval = bundleInterval,
             managerInterval = managerInterval,
-            announcementInterval = announcementInterval,
             autoClearCacheInterval = autoClearCacheInterval,
             deliveryMode = deliveryMode,
             autoPatchEnabled = autoPatchEnabled
@@ -1842,8 +1822,6 @@ class ImportExportViewModel(
                     bundleInterval = previousSettings.searchForUpdatesBackgroundInterval
                         ?: SearchForUpdatesBackgroundInterval.NEVER,
                     managerInterval = previousSettings.searchForManagerUpdatesBackgroundInterval
-                        ?: SearchForUpdatesBackgroundInterval.NEVER,
-                    announcementInterval = previousSettings.announcementPushNotificationInterval
                         ?: SearchForUpdatesBackgroundInterval.NEVER,
                     autoClearCacheInterval = previousSettings.autoClearCacheInterval
                         ?: AutoClearCacheInterval.NEVER,

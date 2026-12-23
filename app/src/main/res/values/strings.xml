@@ -184,10 +184,6 @@
     <string name="background_manager_update_description">Checks for app updates in the background and notifies you when a new latka version is available</string>
     <string name="background_bundle_update">Background bundle updates</string>
     <string name="background_bundle_update_description">Checks for patch bundle updates in the background and notifies you about available or downloaded bundle updates</string>
-    <string name="announcement_system_enabled">Enable announcements</string>
-    <string name="announcement_system_enabled_description">Shows ReVanced announcements in the app and allows announcement notifications</string>
-    <string name="announcement_push_notifications">Announcement push notifications</string>
-    <string name="announcement_push_notifications_description">Sends a notification when a new ReVanced announcement is published. Background alerts require websocket delivery</string>
     <string name="background_radio_menu_title">Background updates</string>
     <string name="bundle_update_delivery_mode">Delivery mode</string>
     <string name="bundle_update_delivery_mode_description">Controls how background bundle update checks are delivered</string>
@@ -208,13 +204,10 @@
     <string name="bundle_changelog_storage_limit_supporting">Currently keeps up to %1$d changelogs per bundle. When the limit is reached, the oldest changelog is removed first. Higher values use more storage</string>
     <string name="background_bundle_ask_notification">Allow notifications?</string>
     <string name="background_bundle_ask_notification_description">Enable notifications so the manager can alert you when patch bundle updates are available</string>
-    <string name="announcement_push_notifications_permission_description">Enable notifications so the manager can alert you when a new ReVanced announcement is published</string>
     <string name="notification_channel_bundle_updates_name">Background bundle updates</string>
     <string name="notification_channel_bundle_updates_description">Shows progress for background patch bundle updates.</string>
     <string name="notification_channel_manager_updates_name">Background manager updates</string>
     <string name="notification_channel_manager_updates_description">Notifies you when a new latka version is available.</string>
-    <string name="notification_channel_announcements_name">Announcement notifications</string>
-    <string name="notification_channel_announcements_description">Notifies you when a new ReVanced announcement is published.</string>
     <string name="notification_channel_bundle_websocket_name">Notification keep-alive</string>
     <string name="notification_channel_bundle_websocket_description">Keeps websocket delivery and cache cleanup active for background notifications.</string>
     <string name="notification_channel_cache_cleanup_name">Cache cleanup</string>
@@ -222,12 +215,10 @@
     <string name="bundle_update_websocket_notification_title">Background notification keep-alive active</string>
     <string name="bundle_update_websocket_target_bundle">bundle updates</string>
     <string name="bundle_update_websocket_target_manager">manager updates</string>
-    <string name="bundle_update_websocket_target_announcements">announcements</string>
     <string name="bundle_update_websocket_target_cache_cleanup">cache cleanup</string>
     <string name="bundle_update_websocket_notification_description_single">Listening for %1$s.</string>
     <string name="bundle_update_websocket_notification_description_pair">Listening for %1$s and %2$s.</string>
     <string name="bundle_update_websocket_notification_description_triple">Listening for %1$s, %2$s, and %3$s.</string>
-    <string name="bundle_update_websocket_notification_description_quad">Listening for %1$s, %2$s, %3$s, and %4$s.</string>
     <string name="cache_cleanup_notification_title">Cache cleared</string>
     <string name="cache_cleanup_notification_description">Auto-cleared %1$s of cache files.</string>
     <plurals name="bundle_updates_notification_title_found_quantity">
@@ -236,7 +227,6 @@
     </plurals>
     <string name="manager_updates_notification_title">latka update found</string>
     <string name="manager_updates_notification_available">A new manager update is available: %1$s</string>
-    <string name="announcement_notification_title">New ReVanced Announcement</string>
     <string name="never">Never</string>
     <string name="minutes_15">Every 15 minutes</string>
     <string name="hourly">Hourly</string>
@@ -1744,14 +1734,6 @@ Details: %2$s</string>
     <string name="option_required">This option is required</string>
     <string name="required_options_screen">Required options</string>
     <string name="failed_to_check_updates">Failed to check for updates: %s</string>
-    <string name="failed_to_check_announcements">Failed to check for announcements: %s</string>
-    <string name="announcements">Announcements</string>
-    <string name="revanced_announcements">ReVanced Announcements</string>
-    <string name="announcements_filter_tag">Filter by tag</string>
-    <string name="announcements_show_archived">Show archived</string>
-    <string name="no_announcements_found">No announcements found.</string>
-    <string name="view_announcement">View announcement</string>
-    <string name="new_announcement">New announcement:\n%1$s</string>
     <string name="archived">Archived</string>
     <string name="no_update_available">No updates available</string>
     <string name="update_check">Checking for updates…</string>

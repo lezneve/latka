@@ -84,23 +84,14 @@ class BundleUpdateWebSocketCoordinator(
     fun start() {
         if (!started.compareAndSet(false, true)) return
         scope.launch {
-            val announcementListeningFlow = combine(
-                prefs.announcementSystemEnabled.flow,
-                prefs.announcementPushNotificationInterval.flow
-            ) { announcementSystemEnabled, announcementInterval ->
-                announcementSystemEnabled &&
-                    announcementInterval != SearchForUpdatesBackgroundInterval.NEVER
-            }
             val listenTargetsFlow = combine(
                 prefs.searchForManagerUpdatesBackgroundInterval.flow,
                 prefs.searchForUpdatesBackgroundInterval.flow,
-                announcementListeningFlow,
                 prefs.autoClearCacheInterval.flow
-            ) { managerInterval, bundleInterval, announcementListeningEnabled, autoClearCacheInterval ->
+            ) { managerInterval, bundleInterval, autoClearCacheInterval ->
                 ListenTargetsPreferenceState(
                     managerInterval = managerInterval,
                     bundleInterval = bundleInterval,
-                    announcementListeningEnabled = announcementListeningEnabled,
                     cacheCleanupEnabled = autoClearCacheInterval != AutoClearCacheInterval.NEVER
                 )
             }
@@ -112,7 +103,6 @@ class BundleUpdateWebSocketCoordinator(
                 DesiredState.from(
                     managerInterval = targets.managerInterval,
                     bundleInterval = targets.bundleInterval,
-                    announcementListeningEnabled = targets.announcementListeningEnabled,
                     cacheCleanupEnabled = targets.cacheCleanupEnabled,
                     mode = mode,
                     isForeground = isForeground
@@ -145,7 +135,6 @@ class BundleUpdateWebSocketCoordinator(
             ForegroundListenState(
                 listenForBundle = state.listenForBundle,
                 listenForManager = state.listenForManager,
-                listenForAnnouncements = state.listenForAnnouncements,
                 keepAliveForCacheCleanup = state.keepAliveForCacheCleanup
             )
         } else {
@@ -161,7 +150,6 @@ class BundleUpdateWebSocketCoordinator(
         val intent = Intent(app, BundleUpdateWebSocketService::class.java).apply {
             putExtra(BundleUpdateWebSocketService.EXTRA_LISTEN_BUNDLE_UPDATES, state.listenForBundle)
             putExtra(BundleUpdateWebSocketService.EXTRA_LISTEN_MANAGER_UPDATES, state.listenForManager)
-            putExtra(BundleUpdateWebSocketService.EXTRA_LISTEN_ANNOUNCEMENTS, state.listenForAnnouncements)
             putExtra(BundleUpdateWebSocketService.EXTRA_KEEP_ALIVE_CACHE_CLEANUP, state.keepAliveForCacheCleanup)
         }
         if (shouldRun) {
@@ -372,15 +360,6 @@ class BundleUpdateWebSocketCoordinator(
         }.getOrDefault(false)
     }
 
-    private fun launchAnnouncementWorker(): Boolean {
-        return runCatching {
-            workerRepository.launchAnnouncementNotificationNow()
-            true
-        }.onFailure {
-            Log.w(TAG, "Failed to enqueue announcement check from websocket", it)
-        }.getOrDefault(false)
-    }
-
     private suspend fun launchEnabledWebSocketWorkers(): Boolean {
         var launchedAny = false
         if (prefs.searchForUpdatesBackgroundInterval.get() != SearchForUpdatesBackgroundInterval.NEVER) {
@@ -388,12 +367,6 @@ class BundleUpdateWebSocketCoordinator(
         }
         if (prefs.searchForManagerUpdatesBackgroundInterval.get() != SearchForUpdatesBackgroundInterval.NEVER) {
             launchedAny = launchManagerUpdateWorker() || launchedAny
-        }
-        if (
-            prefs.announcementSystemEnabled.get() &&
-            prefs.announcementPushNotificationInterval.get() != SearchForUpdatesBackgroundInterval.NEVER
-        ) {
-            launchedAny = launchAnnouncementWorker() || launchedAny
         }
         return launchedAny
     }
@@ -447,7 +420,6 @@ class BundleUpdateWebSocketCoordinator(
         val requiresForegroundService: Boolean,
         val listenForBundle: Boolean,
         val listenForManager: Boolean,
-        val listenForAnnouncements: Boolean,
         val keepAliveForCacheCleanup: Boolean,
     ) {
         companion object {
@@ -456,22 +428,19 @@ class BundleUpdateWebSocketCoordinator(
                 requiresForegroundService = false,
                 listenForBundle = false,
                 listenForManager = false,
-                listenForAnnouncements = false,
                 keepAliveForCacheCleanup = false
             )
 
             fun from(
                 managerInterval: SearchForUpdatesBackgroundInterval,
                 bundleInterval: SearchForUpdatesBackgroundInterval,
-                announcementListeningEnabled: Boolean,
                 cacheCleanupEnabled: Boolean,
                 mode: BundleUpdateDeliveryMode,
                 isForeground: Boolean
             ): DesiredState {
                 val listenForBundle = bundleInterval != SearchForUpdatesBackgroundInterval.NEVER
                 val listenForManager = managerInterval != SearchForUpdatesBackgroundInterval.NEVER
-                val listenForAnnouncements = announcementListeningEnabled
-                val hasWebSocketTargets = listenForBundle || listenForManager || listenForAnnouncements
+                val hasWebSocketTargets = listenForBundle || listenForManager
                 if (!hasWebSocketTargets && !cacheCleanupEnabled) {
                     return NONE
                 }
@@ -482,7 +451,6 @@ class BundleUpdateWebSocketCoordinator(
                         requiresForegroundService = cacheCleanupEnabled,
                         listenForBundle = false,
                         listenForManager = false,
-                        listenForAnnouncements = false,
                         keepAliveForCacheCleanup = cacheCleanupEnabled
                     )
                     BundleUpdateDeliveryMode.AUTO -> DesiredState(
@@ -490,7 +458,6 @@ class BundleUpdateWebSocketCoordinator(
                         requiresForegroundService = cacheCleanupEnabled,
                         listenForBundle = false,
                         listenForManager = false,
-                        listenForAnnouncements = false,
                         keepAliveForCacheCleanup = cacheCleanupEnabled
                     )
                     BundleUpdateDeliveryMode.WEBSOCKET_PREFERRED -> DesiredState(
@@ -498,7 +465,6 @@ class BundleUpdateWebSocketCoordinator(
                         requiresForegroundService = hasWebSocketTargets || cacheCleanupEnabled,
                         listenForBundle = listenForBundle,
                         listenForManager = listenForManager,
-                        listenForAnnouncements = listenForAnnouncements,
                         keepAliveForCacheCleanup = cacheCleanupEnabled
                     )
                 }
@@ -509,7 +475,6 @@ class BundleUpdateWebSocketCoordinator(
     private data class ListenTargetsPreferenceState(
         val managerInterval: SearchForUpdatesBackgroundInterval,
         val bundleInterval: SearchForUpdatesBackgroundInterval,
-        val announcementListeningEnabled: Boolean,
         val cacheCleanupEnabled: Boolean
     )
 
@@ -543,7 +508,6 @@ class BundleUpdateWebSocketCoordinator(
     private data class ForegroundListenState(
         val listenForBundle: Boolean,
         val listenForManager: Boolean,
-        val listenForAnnouncements: Boolean,
         val keepAliveForCacheCleanup: Boolean
     )
 }

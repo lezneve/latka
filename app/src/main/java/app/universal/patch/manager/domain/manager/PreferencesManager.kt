@@ -82,7 +82,6 @@ class PreferencesManager(
             PatchProfileActionKey.DefaultOrder.joinToString(",") { it.storageId }
         private val LSPOSED_MODULE_ACTION_ORDER_DEFAULT =
             LsposedModuleActionKey.DefaultOrder.joinToString(",") { it.storageId }
-        val DEFAULT_ANNOUNCEMENT_TAGS: Set<String> = emptySet()
         const val MIN_BUNDLE_CHANGELOG_HISTORY_LIMIT = 1
         const val DEFAULT_BUNDLE_CHANGELOG_FETCH_LIMIT = 20
         const val DEFAULT_BUNDLE_CHANGELOG_STORAGE_LIMIT = 40
@@ -315,24 +314,11 @@ class PreferencesManager(
     val managerAutoUpdates = managerNotificationPreference("manager_auto_updates") { enabled -> !enabled }
     val showManagerUpdateDialogOnLaunch = booleanPreference("show_manager_update_dialog_on_launch", true)
     val showManagerUpdateChangelog = booleanPreference("show_manager_update_changelog", true)
-    val announcementSystemEnabled = booleanPreference("announcement_system_enabled", false)
-    private val announcementPushNotificationsLegacy =
-        booleanPreference("announcement_push_notifications", false)
-    private val announcementPushNotificationIntervalMigrated =
-        booleanPreference("announcement_push_notifications_interval_migrated", false)
-    val announcementPushNotificationInterval = enumPreference(
-        "announcement_push_notifications_interval",
-        SearchForUpdatesBackgroundInterval.NEVER
-    )
     val autoClearCacheInterval = enumPreference(
         "auto_clear_cache_interval",
         AutoClearCacheInterval.NEVER
     )
     val viewedManagerUpdateVersion = stringPreference("viewed_manager_update_version", "")
-    val readAnnouncements = stringSetPreference("read_announcements", emptySet())
-    val notifiedAnnouncements = stringSetPreference("notified_announcements", emptySet())
-    val selectedAnnouncementTags =
-        stringSetPreference("selected_announcement_tags", DEFAULT_ANNOUNCEMENT_TAGS)
     val useManagerPrereleases = managerNotificationPreference("manager_prereleases") { true }
     private val managerPrereleaseAutoEnabledVersion =
         stringPreference("manager_prerelease_auto_enabled_version", "")
@@ -701,10 +687,6 @@ class PreferencesManager(
         val managerAutoUpdates: Boolean? = null,
         val showManagerUpdateDialogOnLaunch: Boolean? = null,
         val showManagerUpdateChangelog: Boolean? = null,
-        val announcementSystemEnabled: Boolean? = null,
-        val selectedAnnouncementTags: Set<String>? = null,
-        val announcementPushNotifications: Boolean? = null,
-        val announcementPushNotificationInterval: SearchForUpdatesBackgroundInterval? = null,
         val autoClearCacheInterval: AutoClearCacheInterval? = null,
         val useManagerPrereleases: Boolean? = null,
         val usePatchesPrereleases: Boolean? = null,
@@ -854,23 +836,6 @@ class PreferencesManager(
         importDiscoverySettings(imported)
     }
 
-    suspend fun migrateAnnouncementPushNotificationInterval() = edit {
-        if (announcementPushNotificationIntervalMigrated.value) return@edit
-
-        val legacyAnnouncementsEnabled = announcementPushNotificationsLegacy.value
-        announcementPushNotificationInterval.value =
-            if (legacyAnnouncementsEnabled) {
-                SearchForUpdatesBackgroundInterval.MIN15
-            } else {
-                SearchForUpdatesBackgroundInterval.NEVER
-            }
-        if (legacyAnnouncementsEnabled) {
-            announcementSystemEnabled.value = true
-        }
-        announcementPushNotificationsLegacy.value = false
-        announcementPushNotificationIntervalMigrated.value = true
-    }
-
     suspend fun enableManagerPrereleasesForVersion(versionName: String) {
         val normalizedVersion = versionName.removePrefix("v").substringBefore('+')
         if (!isManagerPrereleaseVersion(normalizedVersion)) {
@@ -931,11 +896,6 @@ class PreferencesManager(
             managerAutoUpdates = managerAutoUpdates.value,
             showManagerUpdateDialogOnLaunch = showManagerUpdateDialogOnLaunch.value,
             showManagerUpdateChangelog = showManagerUpdateChangelog.value,
-            announcementSystemEnabled = announcementSystemEnabled.value,
-            selectedAnnouncementTags = selectedAnnouncementTags.value,
-            announcementPushNotifications =
-                announcementPushNotificationInterval.value != SearchForUpdatesBackgroundInterval.NEVER,
-            announcementPushNotificationInterval = announcementPushNotificationInterval.value,
             autoClearCacheInterval = autoClearCacheInterval.value,
             useManagerPrereleases = useManagerPrereleases.value,
             showBatteryOptimizationBanner = showBatteryOptimizationBanner.value,
@@ -1137,7 +1097,6 @@ class PreferencesManager(
     }
 
     private fun EditorContext.importCoreUpdateSettings(snapshot: SettingsSnapshot) {
-        snapshot.selectedAnnouncementTags?.let { selectedAnnouncementTags.value = it }
         snapshot.api?.let { api.value = it }
         snapshot.gitHubPat?.let { gitHubPat.value = it }
         snapshot.includeGitHubPatInExports?.let { includeGitHubPatInExports.value = it }
@@ -1147,25 +1106,6 @@ class PreferencesManager(
             showManagerUpdateDialogOnLaunch.value = it
         }
         snapshot.showManagerUpdateChangelog?.let { showManagerUpdateChangelog.value = it }
-        snapshot.announcementSystemEnabled?.let { announcementSystemEnabled.value = it }
-        snapshot.announcementPushNotificationInterval?.let {
-            announcementPushNotificationInterval.value = it
-        } ?: snapshot.announcementPushNotifications?.let {
-            announcementPushNotificationInterval.value = if (it) {
-                SearchForUpdatesBackgroundInterval.MIN15
-            } else {
-                SearchForUpdatesBackgroundInterval.NEVER
-            }
-            if (snapshot.announcementSystemEnabled == null && it) {
-                announcementSystemEnabled.value = true
-            }
-        }
-        if (snapshot.announcementPushNotificationInterval != null ||
-            snapshot.announcementPushNotifications != null
-        ) {
-            announcementPushNotificationsLegacy.value = false
-            announcementPushNotificationIntervalMigrated.value = true
-        }
         snapshot.autoClearCacheInterval?.let { autoClearCacheInterval.value = it }
         snapshot.useManagerPrereleases?.let { useManagerPrereleases.value = it }
         snapshot.showBatteryOptimizationBanner?.let { showBatteryOptimizationBanner.value = it }

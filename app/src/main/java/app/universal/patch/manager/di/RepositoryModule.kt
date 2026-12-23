@@ -62,7 +62,6 @@ val repositoryModule = module {
     singleOf(::BundleUpdateWebSocketCoordinator) {
         createdAtStart()
     }
-    singleOf(::AnnouncementRepository)
     singleOf(::DownloaderPluginRepository)
     singleOf(::RuntimeCatalogRepository)
     singleOf(::PatcherRuntimePluginRepository)

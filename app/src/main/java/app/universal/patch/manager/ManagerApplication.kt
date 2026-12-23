@@ -242,7 +242,6 @@ class ManagerApplication : Application() {
             prefs.preload()
             repatchSourceCleanup.pruneUnusedSources()
             prefs.enableManagerPrereleasesForVersion(BuildConfig.VERSION_NAME)
-            prefs.migrateAnnouncementPushNotificationInterval()
             prefs.migrateDashboardBundleBannerState()
             prefs.migrateSplitModuleSortModeSeparation()
             prefs.migrateLegacyShizukuPlayStoreMode()
@@ -258,13 +257,6 @@ class ManagerApplication : Application() {
             )
             workerRepository.ensureManagerUpdateNotificationWork(
                 prefs.searchForManagerUpdatesBackgroundInterval.get()
-            )
-            workerRepository.ensureAnnouncementNotificationWork(
-                if (prefs.announcementSystemEnabled.get()) {
-                    prefs.announcementPushNotificationInterval.get()
-                } else {
-                    SearchForUpdatesBackgroundInterval.NEVER
-                }
             )
             workerRepository.ensureAutoClearCacheWork(prefs.autoClearCacheInterval.get())
             if (prefs.autoPatchEnabled.get()) {

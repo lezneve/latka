@@ -25,7 +25,6 @@ import app.universal.patch.manager.ui.model.SelectedApp
 import app.universal.patch.manager.ui.model.navigation.SelectedApplicationInfo
 import app.universal.patch.manager.ui.theme.Theme
 import app.universal.patch.manager.util.PatchSelection
-import app.universal.patch.manager.util.AnnouncementDeepLinkIntent
 import app.universal.patch.manager.worker.RootMountReconcileWorker
 import app.universal.patch.manager.util.BatchPatchIntents
 import app.universal.patch.manager.util.BundleDeepLink
@@ -73,9 +72,6 @@ class MainViewModel(
     val runtimeUpdateDeepLinkFlow = runtimeUpdateDeepLinkChannel.receiveAsFlow()
     private val managerUpdateDeepLinkChannel = Channel<Unit>(Channel.BUFFERED)
     val managerUpdateDeepLinkFlow = managerUpdateDeepLinkChannel.receiveAsFlow()
-    private val announcementDeepLinkChannel =
-        Channel<app.universal.patch.manager.ui.model.navigation.Announcement.Payload>(Channel.BUFFERED)
-    val announcementDeepLinkFlow = announcementDeepLinkChannel.receiveAsFlow()
     private val patchBundleFileIntentChannel = Channel<PatchBundleFileIntent>(Channel.BUFFERED)
     val patchBundleFileIntentFlow = patchBundleFileIntentChannel.receiveAsFlow()
     private val batchPatchRequestChannel = Channel<BatchPatchRequest>(Channel.BUFFERED)
@@ -232,11 +228,6 @@ class MainViewModel(
         PatchBundleFileIntentParser.fromIntent(intent, app.contentResolver)?.let { patchBundleFileIntent ->
             patchBundleFileIntentChannel.trySend(patchBundleFileIntent)
             return
-        }
-        AnnouncementDeepLinkIntent.fromIntent(intent)?.let { announcement ->
-            if (prefs.announcementSystemEnabled.getBlocking()) {
-                announcementDeepLinkChannel.trySend(announcement)
-            }
         }
         val deepLink = BundleDeepLinkIntent.fromIntent(intent) ?: return
         BundleUpdateNotificationDismissReceiver.markDismissedMarkers(

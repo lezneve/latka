@@ -44,6 +44,10 @@ class LegacyUrVBackupTest {
         "compactPatcherResourceGraphs",
         "showPatcherResourceGraphExtraInfo",
         "showCompactPatcherResourceGraphExtraInfo",
+        "announcementSystemEnabled",
+        "selectedAnnouncementTags",
+        "announcementPushNotifications",
+        "announcementPushNotificationInterval",
     )
 
     // New nullable settings may appear when re-exporting an older backup.

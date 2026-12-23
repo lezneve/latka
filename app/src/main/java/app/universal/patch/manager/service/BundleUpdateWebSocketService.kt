@@ -61,7 +61,6 @@ class BundleUpdateWebSocketService : Service() {
         val targetLabels = buildList {
             if (listenTargets.bundleUpdates) add(getString(R.string.bundle_update_websocket_target_bundle))
             if (listenTargets.managerUpdates) add(getString(R.string.bundle_update_websocket_target_manager))
-            if (listenTargets.announcements) add(getString(R.string.bundle_update_websocket_target_announcements))
             if (listenTargets.cacheCleanup) add(getString(R.string.bundle_update_websocket_target_cache_cleanup))
         }
         val body = when (targetLabels.size) {
@@ -72,18 +71,11 @@ class BundleUpdateWebSocketService : Service() {
                 targetLabels[0],
                 targetLabels[1]
             )
-            3 -> getString(
+            else -> getString(
                 R.string.bundle_update_websocket_notification_description_triple,
                 targetLabels[0],
                 targetLabels[1],
                 targetLabels[2]
-            )
-            else -> getString(
-                R.string.bundle_update_websocket_notification_description_quad,
-                targetLabels[0],
-                targetLabels[1],
-                targetLabels[2],
-                targetLabels[3]
             )
         }
 
@@ -101,18 +93,15 @@ class BundleUpdateWebSocketService : Service() {
     private fun resolveListenTargets(intent: Intent?): ListenTargets {
         val bundleFromIntent = intent?.getBooleanExtra(EXTRA_LISTEN_BUNDLE_UPDATES, false)
         val managerFromIntent = intent?.getBooleanExtra(EXTRA_LISTEN_MANAGER_UPDATES, false)
-        val announcementsFromIntent = intent?.getBooleanExtra(EXTRA_LISTEN_ANNOUNCEMENTS, false)
         val cacheCleanupFromIntent = intent?.getBooleanExtra(EXTRA_KEEP_ALIVE_CACHE_CLEANUP, false)
         val hasBundleExtra = intent?.hasExtra(EXTRA_LISTEN_BUNDLE_UPDATES) == true
         val hasManagerExtra = intent?.hasExtra(EXTRA_LISTEN_MANAGER_UPDATES) == true
-        val hasAnnouncementsExtra = intent?.hasExtra(EXTRA_LISTEN_ANNOUNCEMENTS) == true
         val hasCacheCleanupExtra = intent?.hasExtra(EXTRA_KEEP_ALIVE_CACHE_CLEANUP) == true
 
-        if (hasBundleExtra || hasManagerExtra || hasAnnouncementsExtra || hasCacheCleanupExtra) {
+        if (hasBundleExtra || hasManagerExtra || hasCacheCleanupExtra) {
             return ListenTargets(
                 bundleUpdates = bundleFromIntent == true,
                 managerUpdates = managerFromIntent == true,
-                announcements = announcementsFromIntent == true,
                 cacheCleanup = cacheCleanupFromIntent == true
             )
         }
@@ -123,17 +112,12 @@ class BundleUpdateWebSocketService : Service() {
         val listenManager = runBlocking {
             prefs.searchForManagerUpdatesBackgroundInterval.get() != SearchForUpdatesBackgroundInterval.NEVER
         }
-        val listenAnnouncements = runBlocking {
-            prefs.announcementSystemEnabled.get() &&
-                prefs.announcementPushNotificationInterval.get() != SearchForUpdatesBackgroundInterval.NEVER
-        }
         val keepAliveForCacheCleanup = runBlocking {
             prefs.autoClearCacheInterval.get() != AutoClearCacheInterval.NEVER
         }
         return ListenTargets(
             bundleUpdates = listenBundle,
             managerUpdates = listenManager,
-            announcements = listenAnnouncements,
             cacheCleanup = keepAliveForCacheCleanup
         )
     }
@@ -154,18 +138,16 @@ class BundleUpdateWebSocketService : Service() {
     private data class ListenTargets(
         val bundleUpdates: Boolean,
         val managerUpdates: Boolean,
-        val announcements: Boolean,
         val cacheCleanup: Boolean
     ) {
         val any: Boolean
-            get() = bundleUpdates || managerUpdates || announcements || cacheCleanup
+            get() = bundleUpdates || managerUpdates || cacheCleanup
     }
 
     companion object {
         const val CHANNEL_ID = "bundle-update-websocket-channel"
         const val EXTRA_LISTEN_BUNDLE_UPDATES = "listen_bundle_updates"
         const val EXTRA_LISTEN_MANAGER_UPDATES = "listen_manager_updates"
-        const val EXTRA_LISTEN_ANNOUNCEMENTS = "listen_announcements"
         const val EXTRA_KEEP_ALIVE_CACHE_CLEANUP = "keep_alive_cache_cleanup"
         private const val NOTIFICATION_ID = 9002
     }

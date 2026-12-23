@@ -31,7 +31,6 @@ import androidx.compose.ui.unit.dp
 import app.universal.patch.manager.R
 import app.universal.patch.manager.data.room.apps.installed.InstallType
 import app.universal.patch.manager.data.room.apps.installed.InstalledApp
-import app.universal.patch.manager.network.dto.ReVancedAnnouncement
 import app.universal.patch.manager.network.runtime.PatcherRuntimeKind
 import app.universal.patch.manager.patcher.aapt.Aapt
 import app.universal.patch.manager.ui.component.AppIcon
@@ -43,7 +42,6 @@ import app.universal.patch.manager.ui.component.LazyColumnWithScrollbar
 import app.universal.patch.manager.ui.component.PrimaryActionButton
 import app.universal.patch.manager.ui.component.SectionHeader
 import app.universal.patch.manager.ui.component.design.TextButton
-import app.universal.patch.manager.ui.model.navigation.Announcement
 import app.universal.patch.manager.ui.viewmodel.InstalledAppsViewModel
 import app.universal.patch.manager.ui.viewmodel.NewPluginNotification
 import app.universal.patch.manager.util.savedAppBasePackage
@@ -58,7 +56,6 @@ internal fun HomeTabScreen(
     appInputEnabled: Boolean,
     updatedManagerVersion: String?,
     newPluginNotifications: List<NewPluginNotification>,
-    unreadAnnouncement: ReVancedAnnouncement?,
     onStartPatching: () -> Unit,
     onAppClick: (String) -> Unit,
     onViewAllApps: () -> Unit,
@@ -68,8 +65,6 @@ internal fun HomeTabScreen(
     onOpenDownloaderPlugins: () -> Unit,
     onDismissDownloaderPlugins: () -> Unit,
     onDismissRuntimePlugins: () -> Unit,
-    onViewAnnouncement: (Announcement.Payload) -> Unit,
-    onDismissAnnouncement: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val engineKinds = remember(loadedRuntimeKinds) {
@@ -130,30 +125,6 @@ internal fun HomeTabScreen(
                         }
                     )
                 }
-                FlatDivider()
-            }
-        }
-
-        if (unreadAnnouncement != null) {
-            item(key = "notice-announcement-${unreadAnnouncement.id}") {
-                FlatNoticeRow(
-                    icon = Icons.Outlined.Notifications,
-                    text = stringResource(R.string.new_announcement, unreadAnnouncement.title),
-                    isWarning = unreadAnnouncement.level > 0,
-                    actions = {
-                        TextButton(onClick = onDismissAnnouncement) {
-                            Text(stringResource(R.string.dismiss))
-                        }
-                        TextButton(
-                            onClick = {
-                                onDismissAnnouncement()
-                                onViewAnnouncement(Announcement.Payload.from(unreadAnnouncement))
-                            }
-                        ) {
-                            Text(stringResource(R.string.view_announcement))
-                        }
-                    }
-                )
                 FlatDivider()
             }
         }

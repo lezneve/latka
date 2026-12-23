@@ -199,10 +199,6 @@
     <string name="background_manager_update_description">Перевіряє оновлення додатка у фоновому режимі та сповіщає вас, коли стає доступною нова версія latka</string>
     <string name="background_bundle_update">Фонове оновлення пакетів</string>
     <string name="background_bundle_update_description">Перевіряє наявність оновлень пакетів патчів у фоновому режимі та повідомляє вас про доступні або завантажені оновлення пакетів</string>
-    <string name="announcement_system_enabled">Увімкнути оголошення</string>
-    <string name="announcement_system_enabled_description">Показує оголошення ReVanced у додатку та дозволяє надсилати сповіщення про оголошення</string>
-    <string name="announcement_push_notifications">Push-сповіщення про оголошення</string>
-    <string name="announcement_push_notifications_description">Надсилає сповіщення, коли публікується нове оголошення ReVanced. Фонові сповіщення вимагають доставляння через вебсокет</string>
     <string name="background_radio_menu_title">Фонові оновлення</string>
     <string name="bundle_update_delivery_mode">Спосіб доставлення</string>
     <string name="bundle_update_delivery_mode_description">Контролює, як доставляються фонові перевірки оновлень пакетів</string>
@@ -223,13 +219,10 @@
     <string name="bundle_changelog_storage_limit_supporting">Наразі в одному пакеті зберігається до %1$d журналів змін. Коли ліміт досягнуто, спочатку видаляється найстаріший журнал змін. Вищі значення використовують більше місця для зберігання</string>
     <string name="background_bundle_ask_notification">Дозволити повідомлення?</string>
     <string name="background_bundle_ask_notification_description">Увімкніть сповіщення, щоб менеджер міг повідомляти про наявність оновлень набору патчів</string>
-    <string name="announcement_push_notifications_permission_description">Увімкніть сповіщення, щоб менеджер міг повідомляти про публікацію нових оголошень ReVanced</string>
     <string name="notification_channel_bundle_updates_name">Фонове оновлення пакетів</string>
     <string name="notification_channel_bundle_updates_description">Показує прогрес у фоновому оновленні пакетів патчів.</string>
     <string name="notification_channel_manager_updates_name">Фонове оновлення менеджера</string>
     <string name="notification_channel_manager_updates_description">Сповіщає вас, коли стає доступною нова версія latka.</string>
-    <string name="notification_channel_announcements_name">Сповіщення про оголошення</string>
-    <string name="notification_channel_announcements_description">Повідомляє вас про публікацію нового оголошення ReVanced.</string>
     <string name="notification_channel_bundle_websocket_name">Підтримка сповіщень</string>
     <string name="notification_channel_bundle_websocket_description">Забезпечує активність доставлення вебсокетів та очищення кешу для фонових сповіщень.</string>
     <string name="notification_channel_cache_cleanup_name">Очищення кешу</string>
@@ -237,12 +230,10 @@
     <string name="bundle_update_websocket_notification_title">Фонові сповіщення підтримуються активними</string>
     <string name="bundle_update_websocket_target_bundle">Оновлення пакету</string>
     <string name="bundle_update_websocket_target_manager">Оновлення менеджера</string>
-    <string name="bundle_update_websocket_target_announcements">оголошення</string>
     <string name="bundle_update_websocket_target_cache_cleanup">очищення кешу</string>
     <string name="bundle_update_websocket_notification_description_single">Очікування для %1$s.</string>
     <string name="bundle_update_websocket_notification_description_pair">Очікування для %1$s та %2$s.</string>
     <string name="bundle_update_websocket_notification_description_triple">Очікування для %1$s, %2$s, та %3$s.</string>
-    <string name="bundle_update_websocket_notification_description_quad">Прослуховування %1$s, %2$s, %3$s та %4$s.</string>
     <string name="cache_cleanup_notification_title">Кеш очищено</string>
     <string name="cache_cleanup_notification_description">Автоматично очищено %1$s файлів кешу.</string>
     <plurals name="bundle_updates_notification_title_found_quantity">
@@ -253,7 +244,6 @@
     </plurals>
     <string name="manager_updates_notification_title">Знайдено оновлення latka</string>
     <string name="manager_updates_notification_available">Доступне нове оновлення для менеджера: %1$s</string>
-    <string name="announcement_notification_title">Нове ReVanced оголошення</string>
     <string name="never">Ніколи</string>
     <string name="minutes_15">Кожні 15 хвилин</string>
     <string name="hourly">Щогодини</string>
@@ -1793,14 +1783,6 @@
     <string name="option_required">Ця опція обов’язкова</string>
     <string name="required_options_screen">Обов\'язкові параметри</string>
     <string name="failed_to_check_updates">Не вдалося перевірити наявність оновлень: %s</string>
-    <string name="failed_to_check_announcements">Не вдалося перевірити наявність оголошень: %s</string>
-    <string name="announcements">Оголошення</string>
-    <string name="revanced_announcements">ReVanced Оголошення</string>
-    <string name="announcements_filter_tag">Фільтр за тегом</string>
-    <string name="announcements_show_archived">Показати архівовані</string>
-    <string name="no_announcements_found">Оголошень не знайдено.</string>
-    <string name="view_announcement">Переглянути оголошення</string>
-    <string name="new_announcement">Нове оголошення:\n%1$s</string>
     <string name="archived">Архівовано</string>
     <string name="no_update_available">Немає доступних оновлень</string>
     <string name="update_check">Перевірка оновлень…</string>

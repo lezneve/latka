@@ -16,19 +16,16 @@ import app.universal.patch.manager.BuildConfig
 import app.universal.patch.manager.R
 import app.universal.patch.manager.data.platform.NetworkInfo
 import app.universal.patch.manager.domain.manager.PreferencesManager
-import app.universal.patch.manager.domain.repository.AnnouncementRepository
 import app.universal.patch.manager.domain.repository.DownloaderPluginRepository
 import app.universal.patch.manager.domain.repository.PatchBundleRepository
 import app.universal.patch.manager.domain.repository.PatcherRuntimePluginRepository
 import app.universal.patch.manager.network.api.UpmAPI
-import app.universal.patch.manager.network.dto.ReVancedAnnouncement
 import app.universal.patch.manager.network.dto.ReVancedAsset
 import app.universal.patch.manager.patcher.patch.ReseamBundleFormat
 import app.universal.patch.manager.util.PM
 import app.universal.patch.manager.util.PatchBundleFileIntent
 import app.universal.patch.manager.util.PatchBundleFileIntentParser
 import app.universal.patch.manager.util.PatchBundleFileManifest
-import app.universal.patch.manager.util.announcementTagKey
 import app.universal.patch.manager.util.uiSafe
 import app.universal.patch.manager.util.withRepeatingToast
 import java.io.File
@@ -66,7 +63,6 @@ class DashboardViewModel(
     private val patchBundleRepository: PatchBundleRepository,
     private val downloaderPluginRepository: DownloaderPluginRepository,
     private val patcherRuntimePluginRepository: PatcherRuntimePluginRepository,
-    private val announcementRepository: AnnouncementRepository,
     private val reVancedAPI: UpmAPI,
     private val networkInfo: NetworkInfo,
     val prefs: PreferencesManager,
@@ -112,8 +108,6 @@ class DashboardViewModel(
         private set
     val updatedManagerVersion: String?
         get() = updatedManagerRelease?.version
-    var unreadAnnouncement: ReVancedAnnouncement? by mutableStateOf(null)
-        private set
     var pendingPatchBundleFileImport: PatchBundleFileImportState? by mutableStateOf(null)
         private set
     private var patchBundleFileManifestJob: Job? = null
@@ -126,13 +120,6 @@ class DashboardViewModel(
 
     init {
         viewModelScope.launch { observeManagerUpdates() }
-        viewModelScope.launch {
-            prefs.announcementSystemEnabled.flow.collect { enabled ->
-                if (!enabled) {
-                    unreadAnnouncement = null
-                }
-            }
-        }
     }
 
     fun requestOpenSourcesTab() {
@@ -181,71 +168,6 @@ class DashboardViewModel(
                 }
             }
         )
-    }
-
-    fun refreshAnnouncements(forceRefresh: Boolean = false) {
-        viewModelScope.launch {
-            checkForAnnouncements(forceRefresh)
-        }
-    }
-
-    private suspend fun checkForAnnouncements(forceRefresh: Boolean = false) {
-        if (!prefs.announcementSystemEnabled.get() || !networkInfo.isConnected()) {
-            unreadAnnouncement = null
-            return
-        }
-
-        uiSafe(app, R.string.failed_to_check_announcements, "Failed to check for announcements") {
-            val announcements = withContext(Dispatchers.IO) {
-                announcementRepository.getAnnouncements(forceRefresh = forceRefresh)
-            } ?: return@uiSafe
-
-            if (!prefs.announcementSystemEnabled.get()) {
-                unreadAnnouncement = null
-                return@uiSafe
-            }
-
-            val readAnnouncements = prefs.readAnnouncements.get()
-            if (readAnnouncements.isEmpty()) {
-                prefs.readAnnouncements.update(announcements.mapTo(mutableSetOf()) { it.id.toString() })
-                return@uiSafe
-            }
-
-            unreadAnnouncement = announcements.firstOrNull { announcement ->
-                val notArchived = announcement.archivedAt
-                    ?.toEpochMilliseconds()
-                    ?.let { it > System.currentTimeMillis() }
-                    ?: true
-                val relevantTag = announcement.tags.any { tag ->
-                    val normalized = announcementTagKey(tag)
-                    normalized.contains("revanced") || normalized.contains("manager")
-                }
-                val unread = announcement.id.toString() !in readAnnouncements
-                notArchived && relevantTag && unread
-            }
-        }
-    }
-
-    fun markUnreadAnnouncementRead() {
-        viewModelScope.launch {
-            unreadAnnouncement?.let { announcement ->
-                prefs.edit {
-                    prefs.readAnnouncements += announcement.id.toString()
-                }
-            }
-            unreadAnnouncement = null
-        }
-    }
-
-    fun markAnnouncementRead(id: Long) {
-        viewModelScope.launch {
-            prefs.edit {
-                prefs.readAnnouncements += id.toString()
-            }
-            if (unreadAnnouncement?.id == id) {
-                unreadAnnouncement = null
-            }
-        }
     }
 
     fun setShowManagerUpdateDialogOnLaunch(value: Boolean) {
