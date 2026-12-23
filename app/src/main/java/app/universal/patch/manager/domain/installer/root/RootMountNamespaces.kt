@@ -1,6 +1,6 @@
 package app.universal.patch.manager.domain.installer.root
 
-/** Mirrors and verifies UPM-owned binds, and removes them from Zygote and Manager namespaces. */
+/** Mirrors and verifies latka-owned binds, and removes them from Zygote and Manager namespaces. */
 class RootMountNamespaces(
     private val shell: RootShellGateway,
     private val managerPid: Int? = null
@@ -414,13 +414,13 @@ class RootMountNamespaces(
                     [ "${'$'}{counts%%:*}" != 0 ] || break
                     if ! visible_layer_is_owned "${'$'}pid" "${'$'}target" "${'$'}counts" "${'$'}@"; then
                       if [ "${'$'}{counts##*:}" != 0 ]; then
-                        echo "Foreign ${'$'}namespace_label mount covers a UPM layer at ${'$'}target" >&2
+                        echo "Foreign ${'$'}namespace_label mount covers a latka layer at ${'$'}target" >&2
                         exit 1
                       fi
                       break
                     fi
                     [ "${'$'}attempts" -lt "${'$'}max_attempts" ] || {
-                      echo "Too many UPM mount layers remained at ${'$'}target in ${'$'}namespace_label namespace ${'$'}pid" >&2
+                      echo "Too many latka mount layers remained at ${'$'}target in ${'$'}namespace_label namespace ${'$'}pid" >&2
                       exit 1
                     }
                     if ! nsenter --mount="/proc/${'$'}pid/ns/mnt" -- umount "${'$'}target"; then
@@ -478,7 +478,7 @@ class RootMountNamespaces(
             """.trimIndent(),
             REMOVE_TIMEOUT_SECONDS,
             "Zygote namespace cleanup"
-        ).requireSuccess("Remove UPM mounts from Zygote namespaces")
+        ).requireSuccess("Remove latka mounts from Zygote namespaces")
         return cleanup.stdout.mapNotNull { line ->
             line.substringAfter(LAZY_UNMOUNT_MARKER, "")
                 .takeIf(String::isNotEmpty)

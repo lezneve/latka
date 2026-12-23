@@ -1700,7 +1700,7 @@ class RootMountTransactionCoordinator(
     ) {
         // The target was force-stopped first, but restart-tolerant operations may continue if
         // Android immediately relaunches it. Ownership verification keeps lazy detach bounded to
-        // UPM layers even while process or mount-namespace activity is still settling.
+        // latka layers even while process or mount-namespace activity is still settling.
         val lazyUnmounts = mountVerifier.removeAllUrvMounts(
             packageName,
             targets,
@@ -2931,7 +2931,7 @@ class RootMountTransactionCoordinator(
             packageName,
             diagnosticId,
             if (recoveryProven) {
-                "$reason; UPM mounts were removed and the module was disabled"
+                "$reason; latka mounts were removed and the module was disabled"
             } else {
                 "$reason; automatic stock recovery could not be proven"
             }

@@ -3693,7 +3693,7 @@ class PatcherViewModel(
             appendLine("------------")
             appendLine("Information:")
             appendLine("------------")
-            appendLine("UPM version: ${BuildConfig.VERSION_NAME}")
+            appendLine("latka version: ${BuildConfig.VERSION_NAME}")
             appendLine("Manager process: ${if (android.os.Process.is64Bit()) "64-bit" else "32-bit"}")
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 runCatching { app.processExits(limit = 5) }.getOrDefault(emptyList()).forEach { exit ->
@@ -3846,9 +3846,9 @@ class PatcherViewModel(
 
         return buildString {
             appendLine("============================================================")
-            appendLine("Universal Patch Manager - Root Mount Diagnostics")
+            appendLine("latka - Root Mount Diagnostics")
             appendLine("============================================================")
-            appendLine("UPM version: ${BuildConfig.VERSION_NAME}")
+            appendLine("latka version: ${BuildConfig.VERSION_NAME}")
             appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL}")
             appendLine("Android: ${Build.VERSION.RELEASE} (${Build.VERSION.SDK_INT})")
             appendLine("Architecture: ${Build.SUPPORTED_ABIS.joinToString(", ")}")

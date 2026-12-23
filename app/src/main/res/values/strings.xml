@@ -241,7 +241,7 @@
     <string name="storage_cache_management">Storage &amp; Cache Management</string>
     <string name="storage_cache_management_description">Review latka storage usage</string>
     <string name="plugins_help_title">What is a downloader?</string>
-    <string name="plugins_help_description">A downloader is a plugin which allows latka to download stock APKs from various sources. The downloaded APKs will be shown in the bottom section. During the patching process, you can choose an already downloaded APKs or you can download it via a plugin.\n\nThe list of supported downloader plugins can be found</string>
+    <string name="plugins_help_description">A downloader is a plugin which allows latka to download stock APKs from various sources. The downloaded APKs will be shown in the bottom section. During the patching process, you can choose an already downloaded APKs or you can download it via a plugin.</string>
     <string name="import_export">Export &amp; Import</string>
     <string name="import_export_description">Backup, restore, keystore, and reset tools</string>
     <string name="changelog">View changelogs</string>
@@ -1690,7 +1690,6 @@ Details: %2$s</string>
     <string name="patches_view_any_package">Any package</string>
     <string name="patches_delete_multiple_dialog_description">Are you sure you want to delete the selected patch bundles?</string>
     <string name="about_revanced_manager">About latka</string>
-    <string name="revanced_manager_description">Universal Patch Manager (UPM) is an Android manager for ReVanced, Morphe, and Reseam. It expands the patching workflow with third-party patch bundles, saved apps and patch profiles, batch and automatic repatching, flexible APK sources, advanced installers, and built-in APK tools. See the full feature list</string>
     <string name="here">here.</string>
     <string name="update_available">An update is available</string>
     <string name="ready_to_install_update">Ready to install update</string>
@@ -2082,7 +2081,6 @@ Details: %2$s</string>
     <string name="art_memory_description">Choose how much memory Reseam and other ART patching runs can use</string>
     <string name="art_memory_search_keywords">ART memory RAM heap Reseam fallback 2 GB</string>
     <string name="about_donate">Support UP Manager</string>
-    <string name="about_donate_description">Donate to Jman-Github through GitHub Sponsors</string>
     <string name="bundle_update_offline">No internet connection. Connect and try again.</string>
     <string name="bundle_update_metered">Updates on metered connections are disabled in settings.</string>
     <string name="minimal_action_buttons_title">Use minimal action buttons</string>
@@ -2435,9 +2433,8 @@ Details: %2$s</string>
     <string name="settings_status_check">Check</string>
     <string name="app_action_uninstall">Uninstall</string>
     <string name="app_action_forget">Remove from latka</string>
-    <string name="about_latka_line">A small Android app patcher. Grown from Universal Patch Manager, with less in it.</string>
+    <string name="about_latka_line">A small Android app patcher.</string>
     <string name="about_upm_subtitle">latka started as a fork of this project</string>
-    <string name="about_upm_support">Support the UPM author</string>
     <string name="microg_missing_title">MicroG is not installed</string>
     <string name="microg_missing_description">The patched app will not start without it.</string>
     <string name="microg_download">Download</string>

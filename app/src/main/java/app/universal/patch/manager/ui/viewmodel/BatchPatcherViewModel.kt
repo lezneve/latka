@@ -951,7 +951,7 @@ class BatchPatcherViewModel(
             appendLine("------------")
             appendLine("Information:")
             appendLine("------------")
-            appendLine("UPM version: ${BuildConfig.VERSION_NAME}")
+            appendLine("latka version: ${BuildConfig.VERSION_NAME}")
             appendLine("Device architecture: ${Build.SUPPORTED_ABIS.joinToString(", ")}")
             appendLine("Device model: ${Build.MODEL}")
             appendLine("Android version: ${Build.VERSION.RELEASE} (${Build.VERSION.SDK_INT})")

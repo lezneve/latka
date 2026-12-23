@@ -207,7 +207,7 @@ class SessionInstaller(
         }
 
     private companion object {
-        const val TAG = "UPM SessionInstaller"
+        const val TAG = "latka SessionInstaller"
         const val ACTION_INSTALL_STATUS = "app.universal.patch.manager.INSTALL_STATUS"
         const val EXTRA_SESSION_ID = "session_id"
     }

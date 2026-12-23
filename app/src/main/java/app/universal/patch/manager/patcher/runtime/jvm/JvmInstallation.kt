@@ -52,7 +52,7 @@ class JvmInstallation(private val app: Application) {
      */
     private val supportPack: File
         get() = PatcherRuntimePluginRegistry.runtimeFor(PatcherRuntimeKind.SHARED_SUPPORT)?.apkFile
-            ?: throw JvmUnavailableException("UPM runtime support plugin is missing")
+            ?: throw JvmUnavailableException("latka runtime support plugin is missing")
     private val nativeDirectory = File(app.applicationInfo.nativeLibraryDir)
     private val launcher = nativeDirectory.resolve("libjava_exec.so")
 

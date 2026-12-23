@@ -124,13 +124,6 @@ fun AboutSettingsScreen(
                     onClick = { context.openUrl("https://github.com/Jman-Github/Universal-Patch-Manager") }
                 )
                 SettingsNavRow(
-                    title = stringResource(R.string.about_upm_support),
-                    subtitle = "GitHub Sponsors · Jman-Github",
-                    icon = Icons.Outlined.FavoriteBorder,
-                    externalLink = true,
-                    onClick = { context.openUrl("https://github.com/sponsors/Jman-Github") }
-                )
-                SettingsNavRow(
                     title = stringResource(R.string.revanced_manager_credit),
                     subtitle = stringResource(R.string.revanced_manager_credit_subtext),
                     icon = Icons.Outlined.Code,

@@ -105,7 +105,7 @@ class AutoPatchWorker(
         try {
             patchBundleRepository.updateCheck()
         } catch (error: Exception) {
-            Log.w("UPM AutoPatch", "Unable to refresh patch bundles", error)
+            Log.w("latka AutoPatch", "Unable to refresh patch bundles", error)
             return Result.retry()
         }
 
@@ -123,7 +123,7 @@ class AutoPatchWorker(
                 )
             )
         } catch (error: Exception) {
-            Log.w("UPM AutoPatch", "Unable to promote automatic patching to foreground", error)
+            Log.w("latka AutoPatch", "Unable to promote automatic patching to foreground", error)
             showBlockedNotification(R.string.auto_patch_blocked_foreground)
             return Result.success()
         }

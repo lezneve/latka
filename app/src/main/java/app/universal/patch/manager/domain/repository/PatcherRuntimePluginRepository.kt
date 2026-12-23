@@ -1086,7 +1086,7 @@ class PatcherRuntimePluginRepository(
         val versionCode = if (android.os.Build.VERSION.SDK_INT >= 28) packageInfo.longVersionCode
             else packageInfo.versionCode.toLong()
         require(!runtimePluginRequiresUpdate(packageInfo.packageName, versionCode)) {
-            "Update the ReVanced v21 runtime plugin to 1.8.1 or newer to use it with this UPM version."
+            "Update the ReVanced v21 runtime plugin to 1.8.1 or newer to use it with this latka version."
         }
         val applicationInfo = packageInfo.applicationInfo
             ?: throw IllegalStateException("Missing ApplicationInfo for ${packageInfo.packageName}")
@@ -1098,7 +1098,7 @@ class PatcherRuntimePluginRepository(
         val protocol = applicationInfo.metaData?.getInt(METADATA_RUNTIME_PROTOCOL, 0) ?: 0
         require(protocol == 0 || kind.acceptsHostProtocol(protocol..protocol, jvmAbi)) { app.getString(R.string.runtime_archive_protocol_mismatch) }
         require(protocol != 0 || kind in setOf(PatcherRuntimeKind.REVANCED_V21, PatcherRuntimeKind.REVANCED_V22)) {
-            "This runtime needs an update for modular UPM"
+            "This runtime needs an update for this latka version"
         }
         val sourceDir = applicationInfo.sourceDir
             ?: throw IllegalStateException("Missing source path for ${packageInfo.packageName}")
@@ -1433,7 +1433,7 @@ class PatcherRuntimePluginRepository(
                         asset.name.contains("revanced-v22", true) -> "ReVanced v22"
                         asset.name.contains("morphe", true) -> "Morphe"
                         asset.name.contains("reseam", true) -> "Reseam"
-                        asset.name.contains("shared-support", true) -> "UPM"
+                        asset.name.contains("shared-support", true) -> "latka"
                         else -> entry.assetSelector.toReadableSourceName()
                     })
         )

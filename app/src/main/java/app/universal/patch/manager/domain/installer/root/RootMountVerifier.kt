@@ -46,7 +46,7 @@ class RootMountVerifier(
                 }
                 owned += directlyOwned
 
-                // Current UPM mounts expose their module path directly in mountinfo. Only
+                // Current latka mounts expose their module path directly in mountinfo. Only
                 // pay for inode probes when the visible layer cannot be identified by path,
                 // which keeps ordinary mount/remount cleanup from issuing many redundant
                 // stat calls across every APK mount on the device.
@@ -122,7 +122,7 @@ class RootMountVerifier(
             if (urvAtTarget.isEmpty()) return false
             if (allAtTarget.size != urvAtTarget.size) {
                 check(visibleLayerIsOwned(target)) {
-                    "Foreign mount layer shares UPM target $target; refusing to lazily unmount another owner's layer"
+                    "Foreign mount layer shares latka target $target; refusing to lazily unmount another owner's layer"
                 }
             }
             return true
@@ -154,7 +154,7 @@ class RootMountVerifier(
                 if (urvAtTarget.isEmpty()) break
                 if (allAtTarget.size != urvAtTarget.size) {
                     check(visibleLayerIsOwned(target)) {
-                        "Foreign mount layer shares UPM target $target; refusing to unmount another owner's layer"
+                        "Foreign mount layer shares latka target $target; refusing to unmount another owner's layer"
                     }
                 }
                 check(unmountAttempts < MAX_UNMOUNT_ATTEMPTS) {
@@ -173,7 +173,7 @@ class RootMountVerifier(
                     if (!allowLazyRecovery) normal.requireSuccess("Unmount $target")
 
                     // Ownership is still revalidated before lazy detach so a newly exposed
-                    // foreign layer is never detached because the previous layer was UPM's.
+                    // foreign layer is never detached because the previous layer was latka's.
                     check(lazyAttempts < MAX_LAZY_UNMOUNTS) { "Too many mount layers remained at $target" }
                     shell.runIsolatedBounded(
                         "umount -l ${shellQuote(target)}",
@@ -187,7 +187,7 @@ class RootMountVerifier(
             }
         }
         val remaining = findCleanupMounts()
-        check(remaining.isEmpty()) { "UPM mount remained after unmount: ${remaining.joinToString { it.mountPoint }}" }
+        check(remaining.isEmpty()) { "latka mount remained after unmount: ${remaining.joinToString { it.mountPoint }}" }
         return lazyUnmounts.distinct()
     }
 
@@ -234,7 +234,7 @@ class RootMountVerifier(
             "A foreign mount layer shares the rooted APK target"
         }
         check(allAtTarget.size in requiredLayers..MAX_URV_MOUNT_LAYERS) {
-            "Expected at least $requiredLayers bounded UPM mount layers at ${expected.stockPath}, " +
+            "Expected at least $requiredLayers bounded latka mount layers at ${expected.stockPath}, " +
                 "found ${allAtTarget.size}"
         }
         check(mounts.any { it.referencesMountSource(expected.patchedPath) }) {
@@ -270,7 +270,7 @@ class RootMountVerifier(
     }
 
     suspend fun verifyUnmounted(packageName: String, targets: Set<String>) {
-        check(findUrvMounts(packageName, targets).isEmpty()) { "UPM mount is still active" }
+        check(findUrvMounts(packageName, targets).isEmpty()) { "latka mount is still active" }
     }
 
     private suspend fun inode(path: String): String? {

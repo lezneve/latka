@@ -52,7 +52,7 @@
     {
       "id": "shared-support",
       "kind": "shared-support",
-      "name": "UPM runtime support",
+      "name": "latka runtime support",
       "description": "Provides shared components required by runtime plugins.",
       "packageName": "app.universal.patch.manager.support.runtime",
       "assetName": "shared-support-plugin.apk",

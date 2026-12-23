@@ -191,7 +191,7 @@ class RootPackageLockContractTest {
         assertTrue(late.contains("Early Zygote namespace repair succeeded"))
         assertFalse(late.contains("validate_zygote \"\$pid\" || return 1"))
         assertTrue(late.contains("elif namespace_has_urv_layer \"\$pid\"; then"))
-        assertTrue(late.contains("A foreign-only mount is unrelated to UPM"))
+        assertTrue(late.contains("A foreign-only mount is unrelated to latka"))
         assertTrue(late.contains("Late patched bind mount failed; removing any stock-shadow layer"))
         assertTrue(late.contains("if remove_failed_urv_mounts && ! target_is_mounted; then"))
         assertTrue(late.contains("repair_module_payloads"))

@@ -10,7 +10,7 @@ enum class PatcherRuntimeKind(
     REVANCED_V22("revanced-v22", "ReVanced v22"),
     MORPHE("morphe", "Morphe"),
     RESEAM("reseam", "Reseam"),
-    SHARED_SUPPORT("shared-support", "UPM runtime support");
+    SHARED_SUPPORT("shared-support", "latka runtime support");
 
     companion object {
         fun fromId(value: String?): PatcherRuntimeKind? =

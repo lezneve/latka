@@ -258,7 +258,7 @@
     <string name="storage_cache_management">Сховище &amp; Керування кешем</string>
     <string name="storage_cache_management_description">Переглянути використання пам\'яті latka</string>
     <string name="plugins_help_title">Що таке завантажувач?</string>
-    <string name="plugins_help_description">Завантажувач — це плагін, який дозволяє latka завантажувати оригінальні APK з різних джерел. Завантажені APK будуть відображатися в нижній частині. Під час процесу патчінгу ви можете вибрати вже завантажений APK або завантажити його через плагін.\n\nСписок підтримуваних плагінів-завантажувачів можна знайти</string>
+    <string name="plugins_help_description">Завантажувач — це плагін, який дозволяє latka завантажувати оригінальні APK з різних джерел. Завантажені APK будуть відображатися в нижній частині. Під час процесу патчінгу ви можете вибрати вже завантажений APK або завантажити його через плагін.</string>
     <string name="import_export">Експорт &amp; імпорт</string>
     <string name="import_export_description">Інструменти резервування, відновлення, сховища ключів та скидання налаштувань</string>
     <string name="changelog">Переглянути журнал змін</string>
@@ -1739,7 +1739,6 @@
     <string name="patches_view_any_package">Будь-який пакет</string>
     <string name="patches_delete_multiple_dialog_description">Ви впевнені, що бажаєте видалити вибрані пакети патча?</string>
     <string name="about_revanced_manager">Про latka</string>
-    <string name="revanced_manager_description">Universal Patch Manager (UPM) — це Android-менеджер для ReVanced, Morphe та Reseam. Він розширює робочий процес патчінгу сторонніми бандлами патчів, збереженими додатками та профілями патчів, пакетним та автоматичним Repatch, гнучкими джерелами APK, розширеними установниками та вбудованими інструментами APK. Переглянути повний список функцій</string>
     <string name="here">тут.</string>
     <string name="update_available">Доступне оновлення</string>
     <string name="ready_to_install_update">Готовий до встановлення оновлення</string>
@@ -2153,7 +2152,6 @@
     <string name="art_memory_description">Виберіть, скільки пам\'яті можуть використовувати Reseam та інші процеси патчінгу через ART</string>
     <string name="art_memory_search_keywords">Пам\'ять ART оперативна пам\'ять RAM heap купа Reseam fallback 2 ГБ</string>
     <string name="about_donate">Підтримати UP Manager</string>
-    <string name="about_donate_description">Підтримати Jman-Github через GitHub Sponsors</string>
     <string name="bundle_update_offline">Немає підключення до інтернету. Підключіться та спробуйте знову.</string>
     <string name="bundle_update_metered">Оновлення через лімітні підключення вимкнено в налаштуваннях.</string>
     <string name="minimal_action_buttons_title">Використовувати мінімалістичні кнопки дій</string>
@@ -2491,9 +2489,8 @@
     <string name="app_action_uninstall">Деінсталювати</string>
     <string name="app_action_forget">Прибрати з latka</string>
     <string name="app_whats_new">Що нового</string>
-    <string name="about_latka_line">Невеликий патчер Android-застосунків. Виріс із Universal Patch Manager, але зайвого тут менше.</string>
+    <string name="about_latka_line">Невеликий патчер Android-застосунків.</string>
     <string name="about_upm_subtitle">latka почалася як форк цього проєкту</string>
-    <string name="about_upm_support">Підтримати автора UPM</string>
     <string name="discovery_preview">Поки що часткові результати. Завантажується повний каталог…</string>
     <string name="discovery_refreshing_saved">Показано збережені результати, поки перевіряються оновлення.</string>
     <string name="discovery_saved_catalog">Показано збережені результати. %1$s</string>

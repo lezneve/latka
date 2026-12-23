@@ -2,7 +2,7 @@
 
 a small android patch manager: pick an app, pick patches, patch, sign, install.
 
-it grew out of [universal patch manager](https://github.com/Jman-Github/Universal-Patch-Manager) and is kept as its own repository with less in it. not released yet.
+it grew out of [universal patch manager](https://github.com/Jman-Github/Universal-Patch-Manager) and is kept as its own repository with less in it.
 
 ## what it does
 
@@ -32,7 +32,7 @@ jdk 17 and the android sdk. some dependencies come from github packages, so set 
 - tested on one android 14 emulator only.
 - patched google apps need microg to sign in and may not start without it.
 - apkmirror's pages can change and break the download.
-- the built-in engine catalog still points at upstream releases.
+- the built-in engine catalog and the update check need a public repository; until then import engine apks from the release by hand.
 
 ## upstream
 

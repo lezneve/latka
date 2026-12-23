@@ -1712,9 +1712,9 @@ class InstalledAppInfoViewModel(
             val report = rootMountCoordinator.exportDiagnostics(packageName).trim()
             buildString {
                 appendLine("============================================================")
-                appendLine("Universal Patch Manager - Root Mount Diagnostics")
+                appendLine("latka - Root Mount Diagnostics")
                 appendLine("============================================================")
-                appendLine("UPM version: ${BuildConfig.VERSION_NAME}")
+                appendLine("latka version: ${BuildConfig.VERSION_NAME}")
                 appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL}")
                 appendLine("Android: ${Build.VERSION.RELEASE} (${Build.VERSION.SDK_INT})")
                 appendLine("Architecture: ${Build.SUPPORTED_ABIS.joinToString(", ")}")

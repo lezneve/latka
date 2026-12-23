@@ -46,7 +46,7 @@ class RootMountVerifierTest {
     }
 
     @Test
-    fun `unrelated mount at a package path is not treated as UPM owned`() = runBlocking {
+    fun `unrelated mount at a package path is not treated as latka owned`() = runBlocking {
         val target = "/data/app/com.example.app/base.apk"
         val shell = MountShell(target, source = "/data/adb/modules/other-tool/payload.apk")
         val verifier = verifier(shell)
@@ -90,7 +90,7 @@ class RootMountVerifierTest {
     }
 
     @Test
-    fun `stacked UPM layers with filesystem relative roots are discovered and peeled`() = runBlocking {
+    fun `stacked latka layers with filesystem relative roots are discovered and peeled`() = runBlocking {
         val target = "/data/app/com.example.app/base.apk"
         val shell = MountShell(target, mountLayers = 2, exposeSourcePath = false)
         val verifier = verifier(shell)
@@ -105,7 +105,7 @@ class RootMountVerifierTest {
     }
 
     @Test
-    fun `foreign layer above a UPM mount is never unmounted`() = runBlocking {
+    fun `foreign layer above a latka mount is never unmounted`() = runBlocking {
         val target = "/data/app/com.example.app/base.apk"
         val shell = MountShell(target, includeForeignLayer = true)
         val verifier = verifier(shell)
@@ -131,7 +131,7 @@ class RootMountVerifierTest {
     }
 
     @Test
-    fun `verification accepts bounded duplicate UPM layers from namespace propagation`() = runBlocking {
+    fun `verification accepts bounded duplicate latka layers from namespace propagation`() = runBlocking {
         val target = "/data/app/com.example.app/base.apk"
         val shell = MountShell(
             target,
@@ -416,7 +416,7 @@ class RootMountVerifierTest {
                 """if ! visible_layer_is_owned "${'$'}pid" "${'$'}target" "${'$'}counts" "${'$'}@"; then"""
             )
         )
-        assertTrue(command.contains("Foreign ${'$'}namespace_label mount covers a UPM layer"))
+        assertTrue(command.contains("Foreign ${'$'}namespace_label mount covers a latka layer"))
         assertTrue(command.contains("Failed to unmount ${'$'}target in ${'$'}namespace_label namespace ${'$'}pid"))
         assertTrue(command.contains("nsenter --mount=\"/proc/${'$'}pid/ns/mnt\" -- umount"))
         assertFalse(command.contains("nsenter -t"))

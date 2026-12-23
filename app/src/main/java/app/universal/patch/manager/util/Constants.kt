@@ -1,6 +1,6 @@
 package app.universal.patch.manager.util
 
-const val tag = "Universal Patch Manager"
+const val tag = "latka"
 
 const val JAR_MIMETYPE = "application/java-archive"
 const val APK_MIMETYPE = "application/vnd.android.package-archive"

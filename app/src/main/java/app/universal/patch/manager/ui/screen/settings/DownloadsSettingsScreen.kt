@@ -128,7 +128,6 @@ import app.universal.patch.manager.ui.model.navigation.Settings
 import app.universal.patch.manager.ui.viewmodel.DownloadsViewModel
 import app.universal.patch.manager.ui.component.RememberedCreateDocument
 import app.universal.patch.manager.ui.component.toPickerDirectoryUri
-import app.universal.patch.manager.ui.component.AnnotatedLinkText // From PR #37: https://github.com/Jman-Github/Universal-Patch-Manager/pull/37
 import app.universal.patch.manager.util.isAllowedApkFile
 import app.universal.patch.manager.util.consumeHorizontalScroll
 import app.universal.patch.manager.util.longPressOnly
@@ -278,11 +277,8 @@ fun DownloadsSettingsScreen(
             onDismissRequest = { showHelpDialog = false },
             title = { CenteredDialogTitle(stringResource(R.string.plugins_help_title)) },
             text = {
-                // From PR #37: https://github.com/Jman-Github/Universal-Patch-Manager/pull/37
-                AnnotatedLinkText(
+                Text(
                     text = stringResource(R.string.plugins_help_description),
-                    linkLabel = stringResource(R.string.here),
-                    url = "https://github.com/Jman-Github/Universal-Patch-Manager?tab=readme-ov-file#-supported-downloader-plugins",
                     modifier = Modifier.fillMaxWidth(),
                     style = MaterialTheme.typography.bodyMedium.copy(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
