@@ -1,0 +1,43 @@
+# latka
+
+a small android patch manager: pick an app, pick patches, patch, sign, install.
+
+it grew out of [universal patch manager](https://github.com/Jman-Github/Universal-Patch-Manager) and is kept as its own repository with less in it. not released yet.
+
+## what it does
+
+- takes the apk from an installed app, a local file or apkmirror. split packages are merged into one apk.
+- patches with morphe, revanced and reseam patch bundles. each patcher engine is a separate apk that is loaded only when used.
+- installs through the system installer, shizuku or a root mount.
+
+apkmirror is read with one request at a time. a refusal or a human check stops the download; latka does not solve or bypass checks.
+
+## layout
+
+- `app/`: the manager (kotlin, compose)
+- `api/`: plugin api
+- `engine/`: patcher engines, a separate gradle build
+- `libs/APKEditor-1.4.7.jar`: merges split packages and edits apk manifests and resources
+
+## build
+
+jdk 17 and the android sdk. some dependencies come from github packages, so set `GITHUB_ACTOR` and `GITHUB_TOKEN` (scope `read:packages`).
+
+    ./gradlew :app:testDebugUnitTest :app:assembleRelease
+    cd engine && ./gradlew assembleRelease -PsignAsDebug
+
+## limits
+
+- arm64 only.
+- tested on one android 14 emulator only.
+- patched google apps need microg to sign in and may not start without it.
+- apkmirror's pages can change and break the download.
+- the built-in engine catalog still points at upstream releases.
+
+## upstream
+
+useful changes are taken from upstream by hand. remote `upstream` in this repository and in the history of `engine/`.
+
+## license
+
+gpl-3.0, see `LICENSE` and `third-party/`. upstream notices stay.

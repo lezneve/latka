@@ -1,0 +1,23 @@
+<resources>
+    <string name="auto_source">Завантажити з APKMirror</string>
+    <string name="auto_conflict">Вибрані патчі не мають спільної сумісної версії.</string>
+    <string name="auto_versions">Версію не визначено. Виберіть підтримувану версію або файл.</string>
+    <string name="auto_resolving">Пошук сумісної збірки…</string>
+    <string name="auto_downloading">Завантаження…</string>
+    <string name="auto_verifying">Перевірка підпису…</string>
+    <string name="auto_signer">Невідомий підписувач. Підтвердьте, лише якщо довіряєте цьому відбитку SHA-256.</string>
+    <string name="auto_stop">APKMirror заблокував запит або вимагає перевірки. Завантаження зупинено.</string>
+    <string name="auto_error">Не вдалося знайти, завантажити або перевірити збірку. Виберіть локальний файл.</string>
+    <string name="auto_browser">Відкрити в браузері</string>
+    <string name="auto_file">Вибрати файл</string>
+    <string name="auto_step_0">пошук застосунку</string>
+    <string name="auto_step_1">сторінка застосунку</string>
+    <string name="auto_step_2">випуск</string>
+    <string name="auto_step_3">пошук випуску</string>
+    <string name="auto_step_4">варіанти</string>
+    <string name="auto_step_5">сторінка завантаження</string>
+    <string name="auto_step_6">файл</string>
+    <string name="auto_step_7">перевірка</string>
+    <string name="auto_progress">%1$.1f МБ із %2$.1f МБ</string>
+    <string name="auto_received">%1$.1f МБ</string>
+</resources>

@@ -1,0 +1,23 @@
+<resources>
+    <string name="auto_source">Download from APKMirror</string>
+    <string name="auto_conflict">The selected patches have no compatible version in common.</string>
+    <string name="auto_versions">No single version selected. Choose a supported version or a file.</string>
+    <string name="auto_resolving">Finding a compatible build…</string>
+    <string name="auto_downloading">Downloading…</string>
+    <string name="auto_verifying">Verifying signature…</string>
+    <string name="auto_signer">Unknown signer. Confirm only if you trust this SHA-256 fingerprint.</string>
+    <string name="auto_stop">APKMirror blocked the request or requires a human check. Download stopped.</string>
+    <string name="auto_error">Could not find, download or verify this build. Choose a local file.</string>
+    <string name="auto_browser">Open in browser</string>
+    <string name="auto_file">Choose file</string>
+    <string name="auto_step_0">app search</string>
+    <string name="auto_step_1">app page</string>
+    <string name="auto_step_2">release</string>
+    <string name="auto_step_3">release search</string>
+    <string name="auto_step_4">variants</string>
+    <string name="auto_step_5">download page</string>
+    <string name="auto_step_6">file</string>
+    <string name="auto_step_7">verification</string>
+    <string name="auto_progress">%1$.1f MB of %2$.1f MB</string>
+    <string name="auto_received">%1$.1f MB</string>
+</resources>
