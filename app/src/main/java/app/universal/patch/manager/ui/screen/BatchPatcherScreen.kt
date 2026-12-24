@@ -142,15 +142,6 @@ fun BatchPatcherHostEffects(viewModel: BatchPatcherViewModel) {
             }
     }
 
-    viewModel.rootDowngradeRequest?.let { request ->
-        ConfirmDialog(
-            onDismiss = viewModel::dismissRootDowngrade,
-            onConfirm = viewModel::confirmRootDowngrade,
-            title = stringResource(R.string.root_mount_downgrade_title),
-            description = request.appName + "\n\n" + request.reason,
-            icon = Icons.Outlined.Warning
-        )
-    }
 
     viewModel.fallbackInstallRequest?.let { request ->
         AlertDialog(
@@ -407,7 +398,6 @@ fun BatchPatcherScreen(
                                         preferredAppVersion = item.version,
                                         missingPatchNames = item.patchReview?.missing?.values?.flatten()?.distinct(),
                                         preferredBundleUid = (item.patchReview?.selection ?: item.selection).keys.firstOrNull(),
-                                        useMount = item.useMount,
                                     )
                                 )
                             }
@@ -460,7 +450,6 @@ fun BatchPatcherScreen(
             installedApp = null,
             searchApp = SelectedApp.Search(packageName, targetItem?.version),
             activeSearchJob = viewModel.activePluginAction,
-            hasRoot = false,
             downloadedApps = downloadedApps
                 .filter { it.packageName == packageName }
                 .sortedByDescending { it.lastUsed },

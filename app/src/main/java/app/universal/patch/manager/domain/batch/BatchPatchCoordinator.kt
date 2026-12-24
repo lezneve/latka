@@ -27,32 +27,9 @@ import app.universal.patch.manager.data.room.apps.installed.InstalledApp
 import app.universal.patch.manager.domain.installer.InstallCancelledException
 import app.universal.patch.manager.domain.installer.InstallResult
 import app.universal.patch.manager.domain.installer.InstallerManager
-import app.universal.patch.manager.domain.installer.installerTokenMatchesPatchMode
-import app.universal.patch.manager.domain.installer.installerTokenSelectableForPatchedOutput
 import app.universal.patch.manager.domain.installer.packageInfoIsCompleteSingleApk
-import app.universal.patch.manager.domain.installer.patchedOutputSupportsRootMount
-import app.universal.patch.manager.domain.installer.rootMountStockIdentityUsable
-import app.universal.patch.manager.domain.installer.rootMountStockReplacementRequired
-import app.universal.patch.manager.domain.installer.RootInstaller
 import app.universal.patch.manager.domain.installer.SessionInstaller
 import app.universal.patch.manager.domain.installer.ShizukuInstaller
-import app.universal.patch.manager.domain.installer.root.AndroidPackageStateReader
-import app.universal.patch.manager.domain.installer.root.LibsuRootShellGateway
-import app.universal.patch.manager.domain.installer.root.RootMountOperation
-import app.universal.patch.manager.domain.installer.root.RootMountRequest
-import app.universal.patch.manager.domain.installer.root.RootMountResult
-import app.universal.patch.manager.domain.installer.root.RootMountSuspension
-import app.universal.patch.manager.domain.installer.root.RootMountTransactionCoordinator
-import app.universal.patch.manager.domain.installer.root.RootRecoveryState
-import app.universal.patch.manager.domain.installer.root.describeOutcome
-import app.universal.patch.manager.domain.installer.root.enableProcessDeathRecovery
-import app.universal.patch.manager.domain.installer.root.installAsPlayStoreWithMountRollback
-import app.universal.patch.manager.domain.installer.root.reinstallMountedStockAsPlayStore
-import app.universal.patch.manager.domain.installer.root.restore
-import app.universal.patch.manager.domain.installer.root.retire
-import app.universal.patch.manager.domain.installer.root.requireSuccess
-import app.universal.patch.manager.domain.installer.root.suspendRootMountForPackageInstall
-import app.universal.patch.manager.domain.installer.root.verifiedStockSet
 import app.universal.patch.manager.domain.manager.PreferencesManager
 import app.universal.patch.manager.domain.manager.SignatureMetadataInjectionMode
 import app.universal.patch.manager.domain.manager.SignatureMetadataInjectorManager
@@ -75,7 +52,6 @@ import app.universal.patch.manager.patcher.logger.PatchRunWarnings
 import app.universal.patch.manager.patcher.logger.Logger
 import app.universal.patch.manager.patcher.logger.isVerbosePatcherExportLog
 import app.universal.patch.manager.patcher.patch.PatchBundleType
-import app.universal.patch.manager.patcher.patch.installerTypeFor
 import app.universal.patch.manager.patcher.patch.isCompatibleWithInstallerRules
 import app.universal.patch.manager.patcher.split.SplitApkPreparer
 import app.universal.patch.manager.patcher.worker.PatcherWorker
@@ -128,15 +104,7 @@ import java.util.concurrent.atomic.AtomicReference
 internal data class BatchActivityRequest(
     val requestId: String,
     val intent: Intent,
-    val completion: CompletableDeferred<ActivityResult>,
-    val rootRecoveryRequestId: String? = null,
-    val callerWillFinalize: CompletableDeferred<Boolean>? = null
-)
-
-internal data class BatchRootDowngradeRequest(
-    val appName: String,
-    val reason: String,
-    val completion: CompletableDeferred<Boolean>
+    val completion: CompletableDeferred<ActivityResult>
 )
 
 internal data class BatchFallbackInstallRequest(
@@ -148,8 +116,7 @@ internal data class BatchFallbackInstallRequest(
 internal data class BatchInstallAttempt(
     val failure: String? = null,
     val allowFallback: Boolean = true,
-    val warning: String? = null,
-    val playStoreAttributionFailed: Boolean = false
+    val warning: String? = null
 ) {
     constructor(error: Exception) : this(
         failure = error.message ?: "Install failed",
@@ -205,21 +172,10 @@ internal fun shouldWaitForExternalBatchInstaller(
 internal fun canDeleteReplacedSavedEntry(targetMigrationSucceeded: Boolean): Boolean =
     targetMigrationSucceeded
 
-internal fun batchForcedUseMount(
-    scheduled: Boolean,
-    autoInstallWithShizuku: Boolean
-): Boolean? = false.takeIf { scheduled && autoInstallWithShizuku }
-
 internal fun batchInstallPlanToken(
     plan: InstallerManager.InstallPlan
 ): InstallerManager.Token = when (plan) {
     is InstallerManager.InstallPlan.Internal -> InstallerManager.Token.Internal
-    is InstallerManager.InstallPlan.RootPlayStore -> InstallerManager.Token.RootPlayStore
-    is InstallerManager.InstallPlan.Mount -> if (plan.installAsPlayStore) {
-        InstallerManager.Token.RootPlayStore
-    } else {
-        InstallerManager.Token.AutoSaved
-    }
     is InstallerManager.InstallPlan.Shizuku -> plan.token
     is InstallerManager.InstallPlan.External -> plan.token
 }
@@ -246,16 +202,6 @@ internal fun shouldOfferBatchFallback(
     fallbackToken != InstallerManager.Token.None &&
     !batchInstallerTokensEqual(primaryToken, fallbackToken)
 
-internal fun rootMountAllowsBatchFallback(result: RootMountResult): Boolean = when (result) {
-    is RootMountResult.Success -> false
-    is RootMountResult.RequiresDowngradeConfirmation -> false
-    is RootMountResult.RequiresRepatch -> true
-    is RootMountResult.Busy -> false
-    is RootMountResult.RecoveredToPreviousMount -> false
-    is RootMountResult.RecoveredToStock -> true
-    is RootMountResult.Failure -> result.recoveryState == RootRecoveryState.STOCK
-}
-
 // Code adapted from Morphe, see third-party/NOTICE for more information
 // https://github.com/MorpheApp/morphe-manager/pull/795
 class BatchPatchCoordinator(
@@ -267,8 +213,6 @@ class BatchPatchCoordinator(
     private val prefs: PreferencesManager,
     private val signatureMetadataInjector: SignatureMetadataInjectorManager,
     private val installerManager: InstallerManager,
-    private val rootInstaller: RootInstaller,
-    private val rootMountCoordinator: RootMountTransactionCoordinator,
     private val sessionInstaller: SessionInstaller,
     private val installedAppRepository: InstalledAppRepository,
     private val patchBundleRepository: PatchBundleRepository,
@@ -285,8 +229,6 @@ class BatchPatchCoordinator(
     val state = mutableState.asStateFlow()
     private val activityRequestChannel = Channel<BatchActivityRequest>()
     internal val activityRequests = activityRequestChannel.receiveAsFlow()
-    private val rootDowngradeRequestChannel = Channel<BatchRootDowngradeRequest>()
-    internal val rootDowngradeRequests = rootDowngradeRequestChannel.receiveAsFlow()
     private val fallbackInstallRequestChannel = Channel<BatchFallbackInstallRequest>()
     internal val fallbackInstallRequests = fallbackInstallRequestChannel.receiveAsFlow()
     private var job: Job? = null
@@ -328,12 +270,11 @@ class BatchPatchCoordinator(
         job = scope.launch {
             var nextPhase = BatchPhase.PREFLIGHT
             val items = try {
-                val forcedMount = batchForcedUseMount(scheduled, prefs.autoPatchInstallWithShizuku.get())
                 val enabled = prefs.downloadMissingBatchApks.get()
-                resolver.resolve(packageNames, forcedUseMount = forcedMount, planDownloads = enabled)
+                resolver.resolve(packageNames, planDownloads = enabled)
                     .fillMissingBatchApks(enabled) { item ->
                         apkDownloader.fetch(item) { file ->
-                            resolver.resolve(item.key, attachedFile = file, forcedUseMount = forcedMount)
+                            resolver.resolve(item.key, attachedFile = file)
                                 .copy(key = item.key)
                         }
                     }
@@ -439,11 +380,7 @@ class BatchPatchCoordinator(
                     // Keep the exact planned target, including a saved variant identifier.
                     resolver.resolveRetry(
                         snapshot.items.filter { it.key in retryKeys },
-                        retry = snapshot,
-                        forcedUseMount = batchForcedUseMount(
-                            snapshot.scheduled,
-                            prefs.autoPatchInstallWithShizuku.get()
-                        )
+                        retry = snapshot
                     )
                 } else if (snapshot.queueOrigin == BatchQueueOrigin.RESTORED_MANUAL || manualEntries == null) {
                     // Detached results never own the live queue. A later retry may already have an attached APK.
@@ -1097,7 +1034,7 @@ class BatchPatchCoordinator(
             version,
             selectionPayload,
             item.selection,
-            item.useMount
+            false
         )
         val batch = mutableState.value?.resultForSaveAndLeave()
         // Automatic repatching updates its source entry even when manual saves keep variants.
@@ -1135,7 +1072,7 @@ class BatchPatchCoordinator(
                 .filter { isSavedAppEntryForPackage(it.currentPackageName, finalPackageName) } + listOfNotNull(retainedEntry))
                 .sortedByDescending { it.createdAt }
             val configuration = buildSavedAppVariantIdentity(
-                version, selectionPayload, item.selection, item.useMount, includeVersions = false
+                version, selectionPayload, item.selection, false, includeVersions = false
             )
             replacementSourceSavedEntry?.currentPackageName
                 ?: candidates.firstOrNull {
@@ -1193,7 +1130,7 @@ class BatchPatchCoordinator(
                 installType = InstallType.SAVED,
                 patchSelection = item.selection,
                 selectionPayload = selectionPayload,
-                useMount = item.useMount,
+                useMount = false,
                 resetCreatedAt = true,
                 repatchSourcePath = item.repatchSourcePath,
                 updateRepatchSource = true,
@@ -1596,9 +1533,9 @@ class BatchPatchCoordinator(
         }
     }
 
-    private fun startInstallProgressToasts(mounting: Boolean) {
+    private fun startInstallProgressToasts() {
         if (installProgressToast != null) return
-        val messageRes = if (mounting) R.string.mounting_ellipsis else R.string.installing_ellipsis
+        val messageRes = R.string.installing_ellipsis
         scope.launch(Dispatchers.Main.immediate) {
             installProgressToast = app.showInstallProgressToast(app.getString(messageRes))
         }
@@ -1625,231 +1562,6 @@ class BatchPatchCoordinator(
             }
             finish(finishInterruptedInstallState(current, message))
         }
-    }
-
-    private fun stockSourceCandidates(
-        item: BatchPatchItem,
-        packageName: String,
-        sourceVersionName: String,
-        sourceVersionCode: Long
-    ): List<File> {
-        val retainedOriginals = fs.findOriginalAppFiles(
-            packageName = packageName,
-            version = sourceVersionName,
-            versionCode = sourceVersionCode
-        )
-        val repatchSource = item.repatchSourcePath?.let { SharedApkFiles.resolve(File(it)) }
-        val localSource = (item.input as? SelectedApp.Local)?.file
-        return (sequenceOf(repatchSource, localSource).filterNotNull() + retainedOriginals.asSequence())
-            .distinctBy { it.absolutePath }
-            .toList()
-    }
-
-    private fun verifiedStandaloneStockCandidates(
-        item: BatchPatchItem,
-        packageName: String = item.packageName
-    ): List<File> {
-        val sourceVersionName = item.version?.takeIf(String::isNotBlank) ?: return emptyList()
-        val sourceVersionCode = item.versionCode ?: return emptyList()
-        return stockSourceCandidates(item, packageName, sourceVersionName, sourceVersionCode)
-            .filter { candidate ->
-                if (
-                    !candidate.isFile ||
-                    fs.isManagedPatchedAppFile(candidate) ||
-                    SplitApkPreparer.isSplitArchive(candidate)
-                ) {
-                    return@filter false
-                }
-                val info = pm.getPackageInfo(candidate, includeSigning = true)
-                    ?: return@filter false
-                info.packageName == packageName &&
-                    info.versionName == sourceVersionName &&
-                    pm.getVersionCode(info) == sourceVersionCode &&
-                    info.sharedUserId == null &&
-                    packageInfoIsCompleteSingleApk(info) &&
-                    pm.getSignature(info) != null
-            }
-    }
-
-    private suspend fun verifiedSplitStockSource(
-        item: BatchPatchItem,
-        installedInfo: android.content.pm.PackageInfo?,
-        sourceVersionName: String,
-        sourceVersionCode: Long
-    ): Pair<Boolean, File?> {
-        val packageStateReader = AndroidPackageStateReader(
-            pm = pm,
-            shell = LibsuRootShellGateway(rootInstaller)
-        )
-        var hasVerifiedSource = false
-        for (candidate in stockSourceCandidates(item, item.packageName, sourceVersionName, sourceVersionCode)) {
-            if (
-                !candidate.isFile ||
-                fs.isManagedPatchedAppFile(candidate) ||
-                !SplitApkPreparer.isSplitArchive(candidate)
-            ) {
-                continue
-            }
-
-            val workspace = File(app.cacheDir, "root-stock-check-${System.nanoTime()}")
-            try {
-                val verifiedSet = try {
-                    val extracted = SplitApkPreparer.extractEntriesForProcessing(candidate, workspace)
-                        .map { it.file }
-                    verifiedStockSet(extracted.map(packageStateReader::inspect))
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    null
-                } ?: continue
-                val base = verifiedSet.singleOrNull() ?: continue
-                val baseInfo = pm.getPackageInfo(File(base.path), includeSigning = true)
-                    ?: continue
-                val verified = base.packageName == item.packageName &&
-                    base.versionName == sourceVersionName &&
-                    base.versionCode == sourceVersionCode &&
-                    baseInfo.sharedUserId == null &&
-                    pm.getSignature(baseInfo) != null
-                if (!verified) continue
-                hasVerifiedSource = true
-                if (installedSignerMatchesStockSource(installedInfo, baseInfo)) {
-                    return true to candidate
-                }
-            } finally {
-                withContext(NonCancellable + Dispatchers.IO) { workspace.deleteRecursively() }
-            }
-        }
-        return hasVerifiedSource to null
-    }
-
-    private fun installedSignerMatchesStockSource(
-        installedInfo: android.content.pm.PackageInfo?,
-        stockSource: File
-    ): Boolean {
-        val stockArchive = pm.getPackageInfo(stockSource, includeSigning = true)
-            ?: return false
-        return installedSignerMatchesStockSource(installedInfo, stockArchive)
-    }
-
-    private fun installedSignerMatchesStockSource(
-        installedInfo: android.content.pm.PackageInfo?,
-        stockArchive: android.content.pm.PackageInfo
-    ): Boolean {
-        val stockSigner = pm.getSignature(stockArchive)?.toByteArray()
-            ?: return false
-        if (installedInfo == null) return true
-        val installedSigner = runCatching {
-            pm.getSignature(installedInfo.packageName).toByteArray()
-        }.getOrNull() ?: return false
-        return installedSigner.contentEquals(stockSigner)
-    }
-
-    private fun installedPackageMatchesSourceVersion(
-        installedInfo: android.content.pm.PackageInfo?,
-        sourceVersionName: String,
-        sourceVersionCode: Long
-    ): Boolean {
-        val installed = installedInfo ?: return false
-        return installed.versionName == sourceVersionName &&
-            pm.getVersionCode(installed) == sourceVersionCode &&
-            !installed.applicationInfo?.sourceDir.isNullOrBlank()
-    }
-
-    private suspend fun patchSelectionSupportsRootMountModeOverride(
-        item: BatchPatchItem
-    ): Boolean {
-        if (item.hadPatchFailures) return false
-        val availabilityEnabled = prefs.patchAvailabilityEnabled.get()
-        val removeGmsCore = installerManager.baseInstallerToken(
-            installerManager.getPrimaryToken()
-        ) == InstallerManager.Token.AutoSaved &&
-            prefs.removeGmsCoreForPrimaryMount.get()
-        if (!availabilityEnabled && !removeGmsCore) return true
-
-        val bundles = patchBundleRepository.scopedBundleInfoFlow(
-            item.packageName,
-            item.version,
-            item.versionCode, item.input
-        ).first()
-        if (item.selection.isNotEmpty() && bundles.isEmpty()) return false
-        val allowUniversal = prefs.disableUniversalPatchCheck.get()
-        val selectableByBundle = item.bundles.associate { it.uid to it.patchNames }
-        val patchesByBundle = bundles.associate { bundle ->
-            val selectable = selectableByBundle[bundle.uid].orEmpty()
-            bundle.uid to bundle.forPreflight(allowUniversal, item.downloadScope).patches
-                .filter { it.name in selectable }
-                .associateBy { it.name }
-        }
-        return item.selection.isCompatibleWithInstallerRules(
-            installerType = installerTypeFor(useMount = true),
-            eligibleBundlePatches = patchesByBundle,
-            availabilityEnabled = availabilityEnabled,
-            removeGmsCore = removeGmsCore
-        )
-    }
-
-    private suspend fun canSelectRootMountForPatchedOutput(
-        item: BatchPatchItem,
-        patchedFile: File
-    ): Boolean {
-        if (!patchSelectionSupportsRootMountModeOverride(item)) return false
-        val patched = pm.getPackageInfo(patchedFile, includeSigning = true) ?: return false
-        val patchedArtifact = runCatching {
-            AndroidPackageStateReader(pm, LibsuRootShellGateway(rootInstaller)).inspect(patchedFile)
-        }.getOrNull() ?: return false
-        val sourceVersionName = item.version?.takeIf(String::isNotBlank) ?: return false
-        val sourceVersionCode = item.versionCode ?: return false
-        val installedInfo = pm.getPackageInfo(item.packageName)
-        val stockCandidates = verifiedStandaloneStockCandidates(item)
-        val stockSource = stockCandidates.firstOrNull {
-            installedSignerMatchesStockSource(installedInfo, it)
-        }
-        val (hasSplitStockSource, compatibleSplitStockSource) = verifiedSplitStockSource(
-            item = item,
-            installedInfo = installedInfo,
-            sourceVersionName = sourceVersionName,
-            sourceVersionCode = sourceVersionCode
-        )
-        val splitStockIdentityCompatible = compatibleSplitStockSource != null
-        val installedMatchesSourceVersion = installedPackageMatchesSourceVersion(
-            installedInfo,
-            sourceVersionName,
-            sourceVersionCode
-        )
-        val installedHasSigningCertificate = installedInfo?.let { installed ->
-            runCatching { pm.getSignature(installed.packageName) }.getOrNull() != null
-        } == true
-        val hasUsableStockIdentity = rootMountStockIdentityUsable(
-            installedMatchesSourceVersion = installedMatchesSourceVersion,
-            installedHasSigningCertificate = installedHasSigningCertificate,
-            hasStockSource = stockCandidates.isNotEmpty() || hasSplitStockSource,
-            stockIdentityCompatible = stockSource != null || splitStockIdentityCompatible
-        )
-        val installedHasSplitApks = installedInfo?.let(pm::hasSplitApks) == true
-        val hasUsableSplitStockIdentity =
-            installedHasSplitApks && installedMatchesSourceVersion && installedHasSigningCertificate ||
-                !installedMatchesSourceVersion && splitStockIdentityCompatible
-        return patchedOutputSupportsRootMount(
-            patchedPackageName = patched.packageName,
-            originalPackageName = item.packageName,
-            patchedIsCompleteSingleApk = patchedArtifact.splitName == null && patchedArtifact.topology == "SINGLE",
-            patchedIsSplitDependentBase = patchedArtifact.splitName == null && patchedArtifact.topology == "SPLIT",
-            patchedHasSigningCertificate = !patchedArtifact.signerSha256.isNullOrBlank(),
-            installedHasSharedUserId = installedInfo?.sharedUserId != null,
-            hasUsableStockIdentity = hasUsableStockIdentity,
-            hasUsableSplitStockIdentity = hasUsableSplitStockIdentity,
-            patchedVersionMatchesSource = patched.versionName == sourceVersionName
-        )
-    }
-
-    suspend fun supportsRootMountModeOverride(key: String): Boolean {
-        val item = mutableState.value?.items?.firstOrNull { it.key == key }
-            ?: return false
-        val patchedFile = item.patchedFile?.takeIf(File::isFile) ?: return false
-        return canSelectRootMountForPatchedOutput(
-            item = item,
-            patchedFile = patchedFile
-        )
     }
 
     private suspend fun installOne(
@@ -1915,74 +1627,7 @@ class BatchPatchCoordinator(
             else -> null
         }
         val resolvedToken = explicitToken
-            ?: InstallerManager.Token.AutoSaved.takeIf { item.useMount }
-        val supportsRootMount = targetPackage == item.packageName
-        val requestedMount = resolvedToken?.let(installerManager::baseInstallerToken) ==
-            InstallerManager.Token.AutoSaved
-        val crossModeMountRequested = installerToken != null && !item.useMount && requestedMount
-        val supportsRootMountModeOverride = crossModeMountRequested &&
-            canSelectRootMountForPatchedOutput(
-                item = item,
-                patchedFile = file
-            )
-        if (requestedMount && SplitApkPreparer.isSplitArchive(file)) {
-            updateItem(index) {
-                it.copy(
-                    installOutcome = BatchInstallOutcome.FAILED,
-                    installMessage = app.getString(R.string.root_mount_incompatible_output),
-                    installedPackageName = targetPackage,
-                    installing = false
-                )
-            }
-            return
-        }
-        if (requestedMount && !supportsRootMount) {
-            updateItem(index) {
-                it.copy(
-                    installOutcome = BatchInstallOutcome.FAILED,
-                    installMessage = app.getString(
-                        R.string.root_mount_renamed_package_not_supported
-                    ),
-                    installedPackageName = targetPackage,
-                    installing = false
-                )
-            }
-            return
-        }
-        if (crossModeMountRequested && !supportsRootMountModeOverride) {
-            updateItem(index) {
-                it.copy(
-                    installOutcome = BatchInstallOutcome.FAILED,
-                    installMessage = app.getString(R.string.root_mount_incompatible_output),
-                    installedPackageName = targetPackage,
-                    installing = false
-                )
-            }
-            return
-        }
-        val tokenAllowed = if (resolvedToken == null) {
-            true
-        } else if (installerToken != null) {
-            installerTokenSelectableForPatchedOutput(
-                token = resolvedToken,
-                useMount = item.useMount,
-                supportsRootMount = supportsRootMountModeOverride
-            )
-        } else {
-            installerTokenMatchesPatchMode(resolvedToken, item.useMount)
-        }
-        if (!tokenAllowed) {
-            updateItem(index) {
-                it.copy(
-                    installOutcome = BatchInstallOutcome.FAILED,
-                    installMessage = app.getString(R.string.installer_patch_mode_mismatch),
-                    installedPackageName = targetPackage,
-                    installing = false
-                )
-            }
-            return
-        }
-        val explicitInstaller = explicitToken != null || item.useMount
+        val explicitInstaller = explicitToken != null
         val plan = try {
             if (resolvedToken != null) {
                 installerManager.resolvePlanForToken(
@@ -1990,16 +1635,14 @@ class BatchPatchCoordinator(
                     target = InstallerManager.InstallTarget.PATCHER,
                     sourceFile = file,
                     expectedPackage = targetPackage,
-                    sourceLabel = item.appName,
-                    allowMount = requestedMount && supportsRootMount
+                    sourceLabel = item.appName
                 )
             } else {
                 installerManager.resolvePlan(
                     target = InstallerManager.InstallTarget.PATCHER,
                     sourceFile = file,
                     expectedPackage = targetPackage,
-                    sourceLabel = item.appName,
-                    allowMount = item.useMount && targetPackage == item.packageName
+                    sourceLabel = item.appName
                 )
             }
         } catch (cancelled: CancellationException) {
@@ -2031,7 +1674,7 @@ class BatchPatchCoordinator(
         var result: String? = null
 
         if (plan !is InstallerManager.InstallPlan.Internal) {
-            startInstallProgressToasts(plan is InstallerManager.InstallPlan.Mount)
+            startInstallProgressToasts()
         }
         val attempt = try {
             when (plan) {
@@ -2040,7 +1683,7 @@ class BatchPatchCoordinator(
                             val install = sessionInstaller.install(
                                 file,
                                 targetPackage
-                            ) { startInstallProgressToasts(mounting = false) }
+                            ) { startInstallProgressToasts() }
                         ) {
                             InstallResult.Success -> {
                                 successfulInstallType = InstallType.DEFAULT
@@ -2116,47 +1759,13 @@ class BatchPatchCoordinator(
                         }
                     }
 
-                    // Code adapted from Morphe, see third-party/NOTICE for more information
-                    // https://github.com/MorpheApp/morphe-manager/commit/7e24461c1454b712da4df21440db6f417c94ce58
-                    is InstallerManager.InstallPlan.RootPlayStore -> {
-                        installAsPlayStoreWithMountRollback(
-                            rootInstaller = rootInstaller,
-                            rootMountCoordinator = rootMountCoordinator,
-                            apkFile = file,
-                            packageName = targetPackage,
-                            userId = android.os.Process.myUid() / 100_000
-                        )
-                        successfulInstallType = InstallType.ROOT_PLAY_STORE
-                        BatchInstallAttempt()
-                    }
-
-                    is InstallerManager.InstallPlan.Mount -> {
-                        installWithRootMount(
-                            item = item,
-                            patchedFile = file,
-                            targetPackage = targetPackage,
-                            installAsPlayStore = plan.installAsPlayStore
-                        ).also { mountAttempt ->
-                            if (mountAttempt.succeeded) {
-                                successfulInstallType = InstallType.MOUNT
-                                successfulCustomInstallerPackageName =
-                                    PLAY_STORE_INSTALLER_PACKAGE.takeIf {
-                                        plan.installAsPlayStore &&
-                                            !mountAttempt.playStoreAttributionFailed
-                                    }
-                            }
-                        }
-                    }
-
                     is InstallerManager.InstallPlan.External ->
                         installWithExternalInstaller(
                             plan = plan,
                             targetPackage = targetPackage
                         ).also { externalAttempt ->
                             if (externalAttempt.succeeded) {
-                                successfulInstallType = if (
-                                    plan.token == InstallerManager.Token.PlayStore
-                                ) InstallType.PLAY_STORE else InstallType.CUSTOM
+                                successfulInstallType = InstallType.CUSTOM
                                 successfulCustomInstallerPackageName =
                                     (plan.token as? InstallerManager.Token.Component)
                                         ?.componentName
@@ -2175,12 +1784,6 @@ class BatchPatchCoordinator(
         installed = attempt.succeeded
         result = attempt.failure
         val installWarning = attempt.warning
-        if (
-            successfulInstallType == InstallType.PLAY_STORE &&
-            attempt.playStoreAttributionFailed
-        ) {
-            successfulInstallType = InstallType.DEFAULT
-        }
         if (!installed && attempt.allowFallback) {
             val primaryToken = installerManager.getPrimaryToken()
             val fallbackToken = installerManager.getFallbackToken()
@@ -2190,14 +1793,7 @@ class BatchPatchCoordinator(
                 attemptedToken = batchInstallPlanToken(plan),
                 primaryToken = primaryToken,
                 fallbackToken = fallbackToken
-            ) && installerTokenMatchesPatchMode(
-                fallbackToken,
-                item.useMount
-            ) && !(
-                installerManager.baseInstallerToken(fallbackToken) ==
-                    InstallerManager.Token.AutoSaved &&
-                    targetPackage != item.packageName
-                )
+            )
             val fallbackEntry = fallbackToken
                 .takeIf { canOfferFallback }
                 ?.let {
@@ -2284,180 +1880,6 @@ class BatchPatchCoordinator(
         }
     }
 
-    private suspend fun installWithRootMount(
-        item: BatchPatchItem,
-        patchedFile: File,
-        targetPackage: String,
-        installAsPlayStore: Boolean = false
-    ): BatchInstallAttempt {
-        if (targetPackage != item.packageName) {
-            return BatchInstallAttempt(
-                app.getString(R.string.root_mount_renamed_package_not_supported)
-            )
-        }
-        if (!withContext(Dispatchers.IO) { rootInstaller.hasRootAccess() }) {
-            return BatchInstallAttempt(app.getString(R.string.installer_status_requires_root))
-        }
-
-        val patchedInfo = pm.getPackageInfo(patchedFile)
-            ?: return BatchInstallAttempt(app.getString(R.string.installer_hint_invalid))
-        val patchedVersionCode = pm.getVersionCode(patchedInfo)
-        val stockVersionName = item.version?.takeIf(String::isNotBlank)
-            ?: return BatchInstallAttempt("Patched APK source version name is unavailable")
-        val stockVersionCode = item.versionCode
-            ?: return BatchInstallAttempt("Patched APK source version code is unavailable")
-        val installedInfo = pm.getPackageInfo(targetPackage)
-        val appMounted = installedInfo != null && rootInstaller.isAppMounted(targetPackage)
-        val installedMatchesSourceVersion = installedInfo != null &&
-            installedInfo.versionName == stockVersionName &&
-            pm.getVersionCode(installedInfo) == stockVersionCode
-        val stockNeedsReplacement = rootMountStockReplacementRequired(
-            installedMatchesSourceVersion = installedMatchesSourceVersion
-        )
-        val installedStock = if (!stockNeedsReplacement && !appMounted) {
-            installedInfo?.applicationInfo?.sourceDir
-                ?.let(::File)
-                ?.takeIf(File::isFile)
-        } else null
-        val splitSource = if (stockNeedsReplacement) {
-            verifiedSplitStockSource(
-                item = item,
-                installedInfo = installedInfo,
-                sourceVersionName = stockVersionName,
-                sourceVersionCode = stockVersionCode
-            ).second
-        } else null
-        val splitWorkspace = splitSource?.let { File(app.cacheDir, "root-stock-${System.nanoTime()}") }
-        try {
-            val splitStock = if (splitSource != null && splitWorkspace != null) {
-                SplitApkPreparer.extractEntriesForProcessing(splitSource, splitWorkspace).map { it.file }
-            } else emptyList()
-            val verifiedRetainedStock = if (
-                splitStock.isEmpty() && (stockNeedsReplacement || installedStock == null && !appMounted)
-            ) {
-                verifiedStandaloneStockCandidates(item, targetPackage)
-                    .firstOrNull { candidate ->
-                        installedSignerMatchesStockSource(installedInfo, candidate)
-                    }
-            } else null
-            val stockFile = when {
-                stockNeedsReplacement -> verifiedRetainedStock
-                appMounted -> null
-                else -> installedStock ?: verifiedRetainedStock
-            }
-            if (splitStock.isEmpty() && stockFile == null && (stockNeedsReplacement || !appMounted)) {
-                return BatchInstallAttempt(app.getString(R.string.install_app_fail_missing_stock))
-            }
-
-            val request = RootMountRequest(
-                packageName = targetPackage,
-                userId = android.os.Process.myUid() / 100_000,
-                operation = if (stockNeedsReplacement) {
-                    RootMountOperation.REPLACE_STOCK_AND_MOUNT
-                } else {
-                    RootMountOperation.SWITCH_PATCHED_BUILD
-                },
-                patchedApk = patchedFile,
-                stockApks = splitStock.ifEmpty { listOfNotNull(stockFile) },
-                expectedVersionName = patchedInfo.versionName,
-                expectedVersionCode = patchedVersionCode,
-                expectedStockVersionCode = stockVersionCode,
-                label = item.appName
-            )
-
-            var mountResult = executeRootMount(request, item)
-            val downgradeRequest =
-                mountResult as? RootMountResult.RequiresDowngradeConfirmation
-            if (downgradeRequest != null) {
-                val reason = downgradeRequest.reason
-                val completion = CompletableDeferred<Boolean>()
-                val confirmed = awaitBatchRequest(
-                    timeoutMs = INTERACTIVE_ACTIVITY_TIMEOUT_MS,
-                    completion = completion,
-                    timeoutResult = false
-                ) {
-                    rootDowngradeRequestChannel.send(
-                        BatchRootDowngradeRequest(
-                            appName = item.appName,
-                            reason = reason,
-                            completion = completion
-                        )
-                    )
-                }
-                if (!confirmed) {
-                    return BatchInstallAttempt(
-                        failure = reason,
-                        allowFallback = false
-                    )
-                }
-                mountResult = executeRootMount(
-                    request.copy(downgradeFallbackConfirmed = true),
-                    item
-                )
-            }
-            val attempt = BatchInstallAttempt(
-                failure = rootMountFailureMessage(mountResult),
-                allowFallback = rootMountAllowsBatchFallback(mountResult)
-            )
-            if (attempt.succeeded && installAsPlayStore) {
-                val attributionError = reinstallMountedStockAsPlayStore(
-                    context = app,
-                    rootInstaller = rootInstaller,
-                    rootMountCoordinator = rootMountCoordinator,
-                    packageName = targetPackage,
-                    userId = android.os.Process.myUid() / 100_000
-                )
-                if (attributionError != null) {
-                    Log.w(TAG, "Failed to record Play Store as the installation source", attributionError)
-                    return attempt.copy(
-                        warning = app.getString(
-                            R.string.installer_play_store_attribution_failed,
-                            attributionError.simpleMessage()
-                                ?: attributionError.javaClass.simpleName.orEmpty()
-                        ),
-                        playStoreAttributionFailed = true
-                    )
-                }
-            }
-            return attempt
-        } finally {
-            withContext(NonCancellable + Dispatchers.IO) { splitWorkspace?.deleteRecursively() }
-        }
-    }
-
-    private suspend fun executeRootMount(
-        request: RootMountRequest,
-        item: BatchPatchItem
-    ): RootMountResult = rootMountCoordinator.execute(request) { phase ->
-        mutableState.update { state ->
-            state?.copy(
-                detail = "${item.appName}: " +
-                    phase.name.lowercase().replace('_', ' ')
-            )
-        }
-    }
-
-    private fun rootMountFailureMessage(result: RootMountResult): String? = when (result) {
-        is RootMountResult.Success -> null
-        is RootMountResult.RequiresDowngradeConfirmation -> result.reason
-        is RootMountResult.RequiresRepatch -> result.reason
-        is RootMountResult.Busy -> result.reason
-            ?: "Root mount is busy (${result.phase?.name?.lowercase() ?: "preparing"})"
-        is RootMountResult.RecoveredToPreviousMount -> buildString {
-            append(result.reason.orEmpty())
-            if (isNotEmpty()) append(' ')
-            append("The previous patched build was restored. Diagnostic ${result.diagnosticId}.")
-        }
-        is RootMountResult.RecoveredToStock -> buildString {
-            append(result.reason.orEmpty())
-            if (isNotEmpty()) append(' ')
-            append("The stock app was restored. Diagnostic ${result.diagnosticId}.")
-        }
-        is RootMountResult.Failure ->
-            "${result.message} ${result.describeOutcome()} " +
-                "Diagnostic ${result.diagnosticId}."
-    }
-
     private suspend fun acquireExternalInstallerLease(
         lease: PendingExternalInstallerLease
     ): Boolean {
@@ -2499,81 +1921,27 @@ class BatchPatchCoordinator(
 
         var timedOut = false
         var installerRequestQueued = false
-        var suspendedMount: RootMountSuspension? = null
         return try {
-            suspendedMount = if (plan.token == InstallerManager.Token.PlayStore) {
-                suspendRootMountForPackageInstall(
-                    rootInstaller = rootInstaller,
-                    rootMountCoordinator = rootMountCoordinator,
-                    packageName = targetPackage,
-                    userId = android.os.Process.myUid() / 100_000,
-                    recoveryContext = app
-                )
-            } else {
-                null
-            }
-            val launchAndAwaitResult: suspend () -> Unit = {
-                val recoveryRequestId = suspendedMount?.enableProcessDeathRecovery(
-                    context = app,
-                    cleanupFile = plan.sharedFile,
-                    grantedUri = plan.uri
-                )
-                val callerWillFinalize = recoveryRequestId?.let {
-                    CompletableDeferred<Boolean>()
-                }
-                try {
-                    activityRequestChannel.send(
-                        BatchActivityRequest(
-                            requestId = requestId,
-                            intent = plan.intent,
-                            completion = completion,
-                            rootRecoveryRequestId = recoveryRequestId,
-                            callerWillFinalize = callerWillFinalize
-                        )
+            withTimeout(EXTERNAL_INSTALL_ACTIVITY_TIMEOUT_MS) {
+                activityRequestChannel.send(
+                    BatchActivityRequest(
+                        requestId = requestId,
+                        intent = plan.intent,
+                        completion = completion
                     )
-                    installerRequestQueued = true
-                    completion.await()
-                    callerWillFinalize?.complete(true)
-                } catch (error: Throwable) {
-                    callerWillFinalize?.complete(false)
-                    throw error
-                }
+                )
+                installerRequestQueued = true
+                completion.await()
             }
-            val rootMount = suspendedMount
-            if (rootMount != null) {
-                withTimeout(EXTERNAL_INSTALL_ACTIVITY_TIMEOUT_MS) {
-                    launchAndAwaitResult()
-                }
-                withContext(NonCancellable) {
-                    val installed = waitForExternalInstall(targetPackage, baseline)
-                    suspendedMount = null
-                    if (installed) {
-                        rootMount.retire()
-                        playStoreAttributionAttempt(plan)
-                    } else {
-                        rootMount.restore()
-                        BatchInstallAttempt(
-                            app.getString(
-                                R.string.installer_external_finished_no_change,
-                                plan.installerLabel
-                            )
-                        )
-                    }
-                }
+            if (waitForExternalInstall(targetPackage, baseline)) {
+                BatchInstallAttempt()
             } else {
-                withTimeout(EXTERNAL_INSTALL_ACTIVITY_TIMEOUT_MS) {
-                    launchAndAwaitResult()
-                }
-                if (waitForExternalInstall(targetPackage, baseline)) {
-                    playStoreAttributionAttempt(plan)
-                } else {
-                    BatchInstallAttempt(
-                        app.getString(
-                            R.string.installer_external_finished_no_change,
-                            plan.installerLabel
-                        )
+                BatchInstallAttempt(
+                    app.getString(
+                        R.string.installer_external_finished_no_change,
+                        plan.installerLabel
                     )
-                }
+                )
             }
         } catch (_: TimeoutCancellationException) {
             timedOut = true
@@ -2583,41 +1951,14 @@ class BatchPatchCoordinator(
             }
             scheduleExternalInstallerLeaseRelease(
                 lease = lease,
-                cleanupPlan = suspendedMount == null
+                cleanupPlan = true
             )
-            suspendedMount = null
             BatchInstallAttempt(
                 failure = app.getString(
                     R.string.installer_external_timeout,
                     plan.installerLabel
                 )
             )
-        } catch (error: Throwable) {
-            if (
-                error is CancellationException &&
-                installerRequestQueued &&
-                suspendedMount != null
-            ) {
-                timedOut = true
-                lease.timedOut.set(true)
-                completion.invokeOnCompletion {
-                    releaseExternalInstallerLease(lease)
-                }
-                scheduleExternalInstallerLeaseRelease(
-                    lease = lease,
-                    cleanupPlan = false
-                )
-                suspendedMount = null
-                throw error
-            }
-            val mount = suspendedMount
-            if (mount != null) {
-                val restoreError = withContext(NonCancellable) {
-                    runCatching { mount.restore() }.exceptionOrNull()
-                }
-                restoreError?.let(error::addSuppressed)
-            }
-            throw error
         } finally {
             if (!timedOut) {
                 releaseExternalInstallerLease(
@@ -2626,21 +1967,6 @@ class BatchPatchCoordinator(
                 )
             }
         }
-    }
-
-    private suspend fun playStoreAttributionAttempt(
-        plan: InstallerManager.InstallPlan.External
-    ): BatchInstallAttempt {
-        val error = installerManager.tryFinalizePlayStoreAttribution(plan)
-            ?: return BatchInstallAttempt()
-        Log.w(TAG, "Failed to record Play Store as the installation source", error)
-        return BatchInstallAttempt(
-            warning = app.getString(
-                R.string.installer_play_store_attribution_failed,
-                error.simpleMessage() ?: error.javaClass.simpleName.orEmpty()
-            ),
-            playStoreAttributionFailed = true
-        )
     }
 
     private fun releaseExternalInstallerLease(
@@ -2727,7 +2053,7 @@ class BatchPatchCoordinator(
             version,
             selectionPayload,
             item.selection,
-            item.useMount
+            false
         )
         val replacementTimestamp = System.currentTimeMillis()
         val sourceSavedEntry = item.sourceEntryKey
@@ -2764,7 +2090,7 @@ class BatchPatchCoordinator(
                 .distinctBy(InstalledApp::currentPackageName)
             matches.ifEmpty {
                 val configuration = buildSavedAppVariantIdentity(
-                    version, selectionPayload, item.selection, item.useMount, includeVersions = false
+                    version, selectionPayload, item.selection, false, includeVersions = false
                 )
                 val candidatesForPackage = candidates
                     .filter { isSavedAppEntryForPackage(it.currentPackageName, targetPackage) }
@@ -2839,7 +2165,7 @@ class BatchPatchCoordinator(
                     installType = installType,
                     patchSelection = item.selection,
                     selectionPayload = selectionPayload,
-                    useMount = item.useMount,
+                useMount = false,
                     createdAtOverride = replacementTimestamp,
                     sortOrderOverride = replacementSortOrder,
                     customInstallerPackageName = customInstallerPackageName,
@@ -3213,7 +2539,6 @@ class BatchPatchCoordinator(
                     repatchSourcePath = item.repatchSourcePath,
                     sourceEntryKey = item.sourceEntryKey,
                     profileInstallerToken = item.profileInstallerToken,
-                    useMount = item.useMount,
                     hadPatchFailures = item.hadPatchFailures,
                     patcherEngine = item.patcherEngine,
                     patcherSessionInfo = item.patcherSessionInfo,
@@ -3353,7 +2678,6 @@ class BatchPatchCoordinator(
             apkDownloader.clear()
             synchronized(this) { optionInputs.releaseAll() }
             activityRequestChannel.close()
-            rootDowngradeRequestChannel.close()
             fallbackInstallRequestChannel.close()
             scope.cancel()
         }
@@ -3438,7 +2762,6 @@ internal fun restoreBatchRunState(
             repatchSourcePath = item.repatchSourcePath,
             sourceEntryKey = item.sourceEntryKey,
             profileInstallerToken = item.profileInstallerToken,
-            useMount = item.useMount,
             hadPatchFailures = item.hadPatchFailures,
             patchWarnings = item.patchWarnings,
             logLines = item.logLines.takeLast(MAX_LOG_LINES)

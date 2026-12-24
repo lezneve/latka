@@ -4,34 +4,19 @@ import android.app.Application
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.universal.patch.manager.domain.installer.InstallerManager
-import app.universal.patch.manager.domain.installer.RootInstaller
 import app.universal.patch.manager.domain.manager.PreferencesManager
 import app.universal.patch.manager.domain.manager.SearchForUpdatesBackgroundInterval
 import app.universal.patch.manager.patcher.worker.AutoPatchWorker
 import app.universal.patch.manager.patcher.worker.reconcileAutoPatchNotificationPermission
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 class AdvancedSettingsViewModel(
     val prefs: PreferencesManager,
     private val app: Application,
-    private val installerManager: InstallerManager,
-    private val rootInstaller: RootInstaller
+    private val installerManager: InstallerManager
 ) : ViewModel() {
-    fun setRemoveGmsCoreForPrimaryMount(enabled: Boolean) = viewModelScope.launch(Dispatchers.Default) {
-        prefs.removeGmsCoreForPrimaryMount.update(enabled)
-    }
-
     fun setPrimaryInstaller(token: InstallerManager.Token) = viewModelScope.launch(Dispatchers.Default) {
-        // Code adapted from Morphe, see third-party/NOTICE for more information
-        // https://github.com/MorpheApp/morphe-manager/commit/7e24461c1454b712da4df21440db6f417c94ce58
-        if (token == InstallerManager.Token.AutoSaved ||
-            token == InstallerManager.Token.RootPlayStore
-        ) {
-            // Request/verify root in background when user explicitly selects the rooted mount installer.
-            runCatching { withContext(Dispatchers.IO) { rootInstaller.hasRootAccess() } }
-        }
         installerManager.updatePrimaryToken(token)
         val fallback = installerManager.getFallbackToken()
         if (fallback != InstallerManager.Token.None && tokensEqual(fallback, token)) {
@@ -40,11 +25,6 @@ class AdvancedSettingsViewModel(
     }
 
     fun setFallbackInstaller(token: InstallerManager.Token) = viewModelScope.launch(Dispatchers.Default) {
-        if (token == InstallerManager.Token.AutoSaved ||
-            token == InstallerManager.Token.RootPlayStore
-        ) {
-            runCatching { withContext(Dispatchers.IO) { rootInstaller.hasRootAccess() } }
-        }
         val primary = installerManager.getPrimaryToken()
         val target = if (token != InstallerManager.Token.None && tokensEqual(primary, token)) {
             InstallerManager.Token.None
@@ -133,8 +113,6 @@ private fun tokensEqual(a: InstallerManager.Token, b: InstallerManager.Token): B
 }
 
 private fun InstallerManager.Token.baseInstallerVariant(): InstallerManager.Token = when (this) {
-    InstallerManager.Token.PlayStore -> InstallerManager.Token.Internal
-    InstallerManager.Token.RootPlayStore -> InstallerManager.Token.AutoSaved
     InstallerManager.Token.ShizukuGooglePlay -> InstallerManager.Token.Shizuku
     else -> this
 }

@@ -52,7 +52,7 @@ class DownloadPatchScopeTest {
 
     private fun SelectionState.active(scope: Map<Int, PatchBundleInfo.Scoped>, edits: Map<Int, Set<String>>) =
         scope.values.toList().let { bundles ->
-            forCurrentBuild(bundles, edits).patches(bundles, false, PatchInstallerType.STANDARD, true, false)
+            forCurrentBuild(bundles, edits).patches(bundles, false, PatchInstallerType.STANDARD, true)
         }
 
     @Test fun attachedRecommendationKeepsCustomChoicesInBothSwitchDirections() {
@@ -318,7 +318,7 @@ class DownloadPatchScopeTest {
     }
 
     @Test fun restoredBatchFollowsTheRecommendedSourceInsteadOfItsReusedId() {
-        val queued = ManualBatchPatchEntry(SelectedApp.Search("pkg", "1"), phone, emptyMap(), false,
+        val queued = ManualBatchPatchEntry(SelectedApp.Search("pkg", "1"), phone, emptyMap(),
             downloadScope = recommendation)
         val request = queued.requestedConfiguration()
         assertEquals(phone, request.selectionForInput(bundles(null)) { error("No manifest yet") })

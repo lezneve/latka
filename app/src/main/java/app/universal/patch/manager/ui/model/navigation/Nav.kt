@@ -77,7 +77,6 @@ data object SelectedApplicationInfo : ComplexParameter<SelectedApplicationInfo.V
         val requiresSourceSelection: Boolean = false,
         val batchQueue: Boolean = false,
         val sourceEntryKey: String? = null,
-        val useMount: Boolean? = null,
     ) : Parcelable
 
     @Serializable
@@ -96,7 +95,6 @@ data object SelectedApplicationInfo : ComplexParameter<SelectedApplicationInfo.V
             val preferredBundleUid: Int? = null,
             val preferredBundleOverride: String? = null,
             val preferredBundleTargetsAllVersions: Boolean = false,
-            val useMount: Boolean = false,
         ) : Parcelable
     }
 
@@ -117,7 +115,6 @@ data object Patcher : ComplexParameter<Patcher.ViewModelParams> {
         val injectSignatureMetadata: Boolean = false,
         val rememberSignatureWorkflow: Boolean = false,
         val sourceEntryKey: String? = null,
-        val useMount: Boolean = false,
         val deferredRenameSelection: Boolean = false,
         val pendingMorpheOptionJson: String? = null,
         val downloadScope: DownloadPatchScope? = null,
@@ -169,7 +166,4 @@ object Settings {
 
     @Serializable
     data object Developer : Destination
-
-    @Serializable
-    data object Lsposed : Destination
 }

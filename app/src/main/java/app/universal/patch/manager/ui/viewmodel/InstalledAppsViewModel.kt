@@ -19,12 +19,6 @@ import app.universal.patch.manager.data.room.apps.installed.InstalledApp
 import app.universal.patch.manager.domain.manager.PreferencesManager
 import app.universal.patch.manager.domain.bundles.PatchBundleSource
 import app.universal.patch.manager.domain.bundles.isBundleUpdateAvailable
-import app.universal.patch.manager.domain.installer.RootInstaller
-import app.universal.patch.manager.domain.installer.usesPersistedPlayStoreMountMode
-import app.universal.patch.manager.domain.installer.root.RootMountOperation
-import app.universal.patch.manager.domain.installer.root.RootMountRequest
-import app.universal.patch.manager.domain.installer.root.RootMountTransactionCoordinator
-import app.universal.patch.manager.domain.installer.root.requireSuccess
 import app.universal.patch.manager.domain.repository.InstalledAppRepository
 import app.universal.patch.manager.domain.repository.PatchBundleRepository
 import app.universal.patch.manager.domain.repository.ProfileBundleSignature
@@ -42,7 +36,6 @@ import app.universal.patch.manager.util.buildSavedAppVariantIdentity
 import app.universal.patch.manager.util.savedAppBasePackage
 import app.universal.patch.manager.util.savedApkAbiLabel
 import app.universal.patch.manager.util.simpleMessage
-import app.universal.patch.manager.util.supportsRootMount
 import app.universal.patch.manager.util.toast
 import app.universal.patch.manager.util.versionCodeFor
 import app.universal.patch.manager.patcher.patch.PatchBundleInfo
@@ -64,8 +57,6 @@ class InstalledAppsViewModel(
     private val installedAppsRepository: InstalledAppRepository,
     private val patchBundleRepository: PatchBundleRepository,
     private val pm: PM,
-    private val rootInstaller: RootInstaller,
-    private val rootMountCoordinator: RootMountTransactionCoordinator,
     private val filesystem: Filesystem,
     private val prefs: PreferencesManager
 ) : ViewModel() {
@@ -79,7 +70,6 @@ class InstalledAppsViewModel(
 
     val packageInfoMap = mutableStateMapOf<String, PackageInfo?>()
     val installedOnDeviceMap = mutableStateMapOf<String, Boolean>()
-    val mountedOnDeviceMap = mutableStateMapOf<String, Boolean>()
     val playStoreInstallerSourceMap = mutableStateMapOf<String, Boolean>()
     val savedCopyMap = mutableStateMapOf<String, Boolean>()
     val savedApkAbiLabelMap = mutableStateMapOf<String, String>()
@@ -117,7 +107,6 @@ class InstalledAppsViewModel(
                 stalePackages.forEach { packageName ->
                     packageInfoMap.remove(packageName)
                     installedOnDeviceMap.remove(packageName)
-                    mountedOnDeviceMap.remove(packageName)
                     playStoreInstallerSourceMap.remove(packageName)
                     savedCopyMap.remove(packageName)
                     savedApkAbiLabelMap.remove(packageName)
@@ -173,7 +162,7 @@ class InstalledAppsViewModel(
         }
     }
 
-    fun refreshDeviceAndMountState() = viewModelScope.launch {
+    fun refreshDeviceState() = viewModelScope.launch {
         val installedApps = apps.first()
         val newMissing = mutableSetOf<String>()
 
@@ -423,7 +412,6 @@ class InstalledAppsViewModel(
                 null
             }
             val savedArchiveLabel = savedCopy?.let { pm.getArchiveLabel(it, savedPackageInfo) }
-            val supportsRootMount = installedApp.supportsRootMount(savedPackageInfo?.packageName)
             val hasSavedCopy = savedCopy != null
             savedCopyMap[packageName] = hasSavedCopy
             val savedAbiLabel = savedCopy?.savedApkAbiLabel(pm.application)
@@ -432,49 +420,8 @@ class InstalledAppsViewModel(
             } else {
                 savedApkAbiLabelMap[packageName] = savedAbiLabel
             }
-            var removedMount = false
-            try {
-                if (
-                    reconcileRecord && installedApp.installType == InstallType.MOUNT &&
-                    supportsRootMount && !rootInstaller.isAppInstalled(packageName) &&
-                    installedAppsRepository.get(packageName) == installedApp
-                ) {
-                    if (savedCopy == null) {
-                        if (clearSavedData(installedApp, deleteRecord = true)) return@withContext null
-                    } else {
-                        removeRootMountModule(installedApp)
-                        removedMount = true
-                    }
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                Log.w("InstalledAppsViewModel", "Could not reconcile the mount for $packageName", error)
-            }
-
-            val activeMountEntry = installedApp.installType == InstallType.MOUNT && supportsRootMount && !removedMount
-            val mounted = if (activeMountEntry) {
-                runCatching { rootInstaller.isAppMounted(packageName) }.getOrDefault(false).also {
-                    mountedOnDeviceMap[packageName] = it
-                }
-            } else {
-                mountedOnDeviceMap.remove(packageName)
-                false
-            }
-
-            if (activeMountEntry && pm.getPackageInfo(packageName) != null) {
-                playStoreInstallerSourceMap[packageName] =
-                    usesPersistedPlayStoreMountMode(
-                        installedApp.installType,
-                        installedApp.customInstallerPackageName
-                    )
-            } else {
-                playStoreInstallerSourceMap.remove(packageName)
-            }
-
             var resolvedLabel = savedArchiveLabel
-            val showAsSaved = installedApp.installType == InstallType.SAVED ||
-                (installedApp.installType == InstallType.MOUNT && !activeMountEntry)
+            val showAsSaved = installedApp.installType == InstallType.SAVED
             val resolvedPackageInfo = when {
                 showAsSaved -> {
                     if (savedCopy == null) return@withContext null
@@ -495,8 +442,7 @@ class InstalledAppsViewModel(
                     val archiveVersion = archivePackageInfo?.versionName?.takeIf { it.isNotBlank() }
                     val archiveVersionCode = archivePackageInfo?.versionCodeFor(archiveVersion ?: installedApp.version)
                     if (reconcileRecord && (
-                            installedApp.installType != InstallType.SAVED ||
-                                (archiveVersion != null && archiveVersion != installedApp.version) ||
+                            (archiveVersion != null && archiveVersion != installedApp.version) ||
                                 (archiveVersionCode != null && archiveVersionCode != installedApp.versionCode)
                         ) && installedAppsRepository.get(packageName) == installedApp
                     ) {
@@ -522,7 +468,7 @@ class InstalledAppsViewModel(
                     devicePackageLookupMap[packageName] = packageName
                     val installedInfo = pm.getPackageInfo(packageName)
                     installedOnDeviceMap[packageName] = installedInfo != null
-                    if (resolvedLabel.isNullOrBlank() && !mounted) {
+                    if (resolvedLabel.isNullOrBlank()) {
                         resolvedLabel = installedInfo?.let { info ->
                             runCatching { with(pm) { info.label() } }.getOrNull()
                         }
@@ -672,11 +618,8 @@ class InstalledAppsViewModel(
 
     private suspend fun deleteAppEntry(app: InstalledApp): Boolean {
         return try {
-            if (app.installType == InstallType.MOUNT) {
-                removeRootMountModule(app)
-            }
             installedAppsRepository.delete(app)
-            if (app.installType == InstallType.SAVED || app.installType == InstallType.MOUNT) {
+            if (app.installType == InstallType.SAVED) {
                 withContext(Dispatchers.IO) {
                     savedApkFile(app)?.delete()
                 }
@@ -690,16 +633,6 @@ class InstalledAppsViewModel(
         }
     }
 
-    private suspend fun removeRootMountModule(app: InstalledApp) {
-        rootMountCoordinator.execute(
-            RootMountRequest(
-                packageName = app.currentPackageName,
-                userId = android.os.Process.myUid() / 100_000,
-                operation = RootMountOperation.UNMOUNT,
-                removeModuleAfterUnmount = true
-            )
-        ).requireSuccess()
-    }
 
     private fun reportSavedAppDeleteFailure(error: Exception) {
         Log.e("InstalledAppsViewModel", "Failed to delete saved app", error)

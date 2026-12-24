@@ -324,7 +324,7 @@ class InstalledAppRepository(
         }
 
     internal fun retainedCopyAfterUninstall(record: InstalledApp?): InstalledApp? {
-        if (record == null || record.installType == InstallType.SAVED || record.installType == InstallType.MOUNT) {
+        if (record == null || record.installType == InstallType.SAVED) {
             return null
         }
         val packageName = record.currentPackageName

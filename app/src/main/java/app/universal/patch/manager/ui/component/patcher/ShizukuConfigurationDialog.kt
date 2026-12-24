@@ -20,53 +20,6 @@ import app.universal.patch.manager.ui.component.CenteredDialogTitle
 import app.universal.patch.manager.util.transparentListItemColors
 
 // Code adapted from Morphe, see third-party/NOTICE for more information
-// https://github.com/MorpheApp/morphe-manager/commit/7e24461c1454b712da4df21440db6f417c94ce58
-@Composable
-fun PlayStoreSourceConfigurationDialog(
-    installerName: String,
-    installAsPlayStore: Boolean,
-    onInstallAsPlayStoreChange: (Boolean) -> Unit,
-    onDismiss: () -> Unit
-) {
-    var showPlayStoreWarning by remember { mutableStateOf(false) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            CenteredDialogTitle(
-                stringResource(R.string.installer_configure_title, installerName)
-            )
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.done))
-            }
-        },
-        text = {
-            ConfigurationToggle(
-                title = stringResource(R.string.installer_play_store_mode),
-                description = stringResource(R.string.installer_play_store_mode_description),
-                checked = installAsPlayStore,
-                onCheckedChange = { enabled ->
-                    if (enabled) showPlayStoreWarning = true
-                    else onInstallAsPlayStoreChange(false)
-                }
-            )
-        }
-    )
-
-    if (showPlayStoreWarning) {
-        PlayStoreInstallerWarningDialog(
-            onConfirm = {
-                onInstallAsPlayStoreChange(true)
-                showPlayStoreWarning = false
-            },
-            onDismiss = { showPlayStoreWarning = false }
-        )
-    }
-}
-
-// Code adapted from Morphe, see third-party/NOTICE for more information
 // https://github.com/MorpheApp/morphe-manager/pull/734
 @Composable
 fun ShizukuConfigurationDialog(

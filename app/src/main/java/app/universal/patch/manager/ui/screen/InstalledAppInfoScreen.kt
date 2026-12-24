@@ -75,7 +75,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
@@ -118,8 +117,6 @@ import app.universal.patch.manager.ui.model.InstalledAppAction
 import app.universal.patch.manager.ui.viewmodel.InstalledAppInfoViewModel
 import app.universal.patch.manager.ui.viewmodel.InstalledAppInfoViewModel.ReplaceSavedBundleResult
 import app.universal.patch.manager.ui.viewmodel.InstallResult
-import app.universal.patch.manager.ui.viewmodel.MountWarningAction
-import app.universal.patch.manager.ui.viewmodel.MountWarningReason
 import app.universal.patch.manager.util.EventEffect
 import app.universal.patch.manager.util.ExportNameFormatter
 import app.universal.patch.manager.util.FilenameUtils
@@ -148,22 +145,6 @@ import app.universal.patch.manager.ui.component.FlatDivider
 import app.universal.patch.manager.ui.component.PrimaryActionButton
 import app.universal.patch.manager.ui.component.CenteredDialogTitle
 
-@Composable
-internal fun RootRestoreDowngradeDialog(viewModel: InstalledAppInfoViewModel) {
-    if (!viewModel.rootRestoreNeedsDowngradeConfirmation) return
-    ConfirmDialog(
-        title = stringResource(R.string.root_mount_downgrade_title),
-        description = stringResource(R.string.root_mount_downgrade_confirmation),
-        icon = Icons.Outlined.SettingsBackupRestore,
-        onDismiss = viewModel::dismissRootRestoreDowngrade,
-        onConfirm = viewModel::confirmRootRestoreDowngrade
-    )
-}
-
-@OptIn(
-    ExperimentalMaterial3Api::class,
-    ExperimentalLayoutApi::class
-)
 @Composable
 fun InstalledAppInfoScreen(
     onPatchClick: (
@@ -203,9 +184,6 @@ fun InstalledAppInfoScreen(
     val exportFormat by prefs.patchedAppExportFormat.getAsState()
     val useCustomFilePicker by prefs.useCustomFilePicker.getAsState()
     val savedAppExportDirectory by prefs.savedAppExportLastDirectory.getAsState()
-    val rootMountDiagnosticsExportDirectory by
-        prefs.rootMountDiagnosticsExportLastDirectory.getAsState()
-    val rootMountToolsCollapsed by prefs.rootMountToolsCollapsed.getAsState()
     val installerManager: InstallerManager = koinInject()
     var showAppliedPatchesDialog by rememberSaveable { mutableStateOf(false) }
     var showUniversalBlockedDialog by rememberSaveable { mutableStateOf(false) }
@@ -216,16 +194,6 @@ fun InstalledAppInfoScreen(
     var exportFileDialogState by remember { mutableStateOf<ExportSavedApkDialogState?>(null) }
     var pendingExportConfirmation by remember { mutableStateOf<PendingSavedExportConfirmation?>(null) }
     var exportInProgress by rememberSaveable { mutableStateOf(false) }
-    var showRootDiagnosticsActionsDialog by rememberSaveable { mutableStateOf(false) }
-    var showRootDiagnosticsExportPicker by rememberSaveable { mutableStateOf(false) }
-    var rootDiagnosticsExportFileDialogState by remember {
-        mutableStateOf<RootDiagnosticsExportDialogState?>(null)
-    }
-    var pendingRootDiagnosticsExportConfirmation by remember {
-        mutableStateOf<PendingRootDiagnosticsExportConfirmation?>(null)
-    }
-    var rootDiagnosticsExportInProgress by rememberSaveable { mutableStateOf(false) }
-    var pendingRootDiagnosticsFileName by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingAction by rememberSaveable { mutableStateOf(initialAction) }
     var showSavedEntryDeleteDialog by rememberSaveable { mutableStateOf(false) }
     var showSavedAppDeleteDialog by rememberSaveable { mutableStateOf(false) }
@@ -236,19 +204,12 @@ fun InstalledAppInfoScreen(
     var pendingRepatch by remember(
         viewModel, installedAppState?.currentPackageName, installedAppState?.originalPackageName
     ) { mutableStateOf<RepatchStep?>(null) }
-    val hasRoot = viewModel.rootInstaller.hasRootAccess()
     val storageRoots = remember { fs.storageRoots() }
     val (permissionContract, permissionName) = remember { fs.permissionContract() }
     val permissionLauncher =
         rememberLauncherForActivityResult(permissionContract) { granted ->
             if (granted) {
                 showExportPicker = true
-            }
-        }
-    val rootDiagnosticsPermissionLauncher =
-        rememberLauncherForActivityResult(permissionContract) { granted ->
-            if (granted) {
-                showRootDiagnosticsExportPicker = true
             }
         }
     val exportDocumentLauncher = rememberLauncherForActivityResult(
@@ -265,25 +226,6 @@ fun InstalledAppInfoScreen(
         viewModel.exportSavedApp(uri)
         showExportPicker = false
     }
-    val rootDiagnosticsDocumentLauncher = rememberLauncherForActivityResult(
-        contract = RememberedCreateDocument("text/plain") {
-            rootMountDiagnosticsExportDirectory.takeIf(String::isNotBlank)?.let(Uri::parse)
-        }
-    ) { uri ->
-        if (uri != null) {
-            scope.launch {
-                prefs.rootMountDiagnosticsExportLastDirectory.update(
-                    uri.toPickerDirectoryUri().toString()
-                )
-            }
-            rootDiagnosticsExportInProgress = true
-            viewModel.exportRootMountDiagnosticsToUri(uri) { success ->
-                rootDiagnosticsExportInProgress = false
-                if (success) showRootDiagnosticsExportPicker = false
-            }
-        }
-        pendingRootDiagnosticsFileName = null
-    }
     fun openExportPicker() {
         if (useCustomFilePicker) {
             if (fs.hasStoragePermission()) {
@@ -293,20 +235,6 @@ fun InstalledAppInfoScreen(
             }
         } else {
             showExportPicker = true
-        }
-    }
-    fun openRootDiagnosticsExportPicker() {
-        val packageName = installedAppState?.currentPackageName ?: "diagnostics"
-        val fileName = FilenameUtils.timestampedLogFileName("root-mount-$packageName")
-        pendingRootDiagnosticsFileName = fileName
-        if (useCustomFilePicker) {
-            if (fs.hasStoragePermission()) {
-                showRootDiagnosticsExportPicker = true
-            } else {
-                rootDiagnosticsPermissionLauncher.launch(permissionName)
-            }
-        } else {
-            rootDiagnosticsDocumentLauncher.launch(fileName)
         }
     }
     val defaultName = stringResource(R.string.patches_name_default)
@@ -768,205 +696,13 @@ fun InstalledAppInfoScreen(
         )
     }
 
-    viewModel.mountVersionMismatchMessage?.let { message ->
-        AlertDialog(
-            onDismissRequest = viewModel::dismissMountVersionMismatch,
-            confirmButton = {
-                TextButton(onClick = viewModel::dismissMountVersionMismatch) {
-                    Text(stringResource(R.string.ok))
-                }
-            },
-            title = { CenteredDialogTitle(stringResource(R.string.mount_version_mismatch_title)) },
-            text = { Text(message) }
-        )
-    }
 
-    val mountWarning = viewModel.mountWarning
-    if (mountWarning != null) {
-        val (descriptionRes, titleRes) = when (mountWarning.reason) {
-            MountWarningReason.PRIMARY_IS_MOUNT_FOR_NON_MOUNT_APP ->
-                when (mountWarning.action) {
-                    MountWarningAction.INSTALL -> R.string.installer_mount_warning_install
-                    MountWarningAction.UPDATE -> R.string.installer_mount_warning_update
-                    MountWarningAction.UNINSTALL -> R.string.installer_mount_warning_uninstall
-                } to R.string.installer_mount_warning_title
 
-            MountWarningReason.PRIMARY_NOT_MOUNT_FOR_MOUNT_APP ->
-                when (mountWarning.action) {
-                    MountWarningAction.INSTALL -> R.string.installer_mount_mismatch_install
-                    MountWarningAction.UPDATE -> R.string.installer_mount_mismatch_update
-                    MountWarningAction.UNINSTALL -> R.string.installer_mount_mismatch_uninstall
-                } to R.string.installer_mount_mismatch_title
-        }
 
-        AlertDialog(
-            onDismissRequest = viewModel::clearMountWarning,
-            confirmButton = {
-                TextButton(onClick = viewModel::clearMountWarning) {
-                    Text(stringResource(R.string.ok))
-                }
-            },
-            title = { CenteredDialogTitle(stringResource(titleRes)) },
-            text = {
-                Text(
-                    text = stringResource(descriptionRes),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
-        )
-    }
 
-    if (showRootDiagnosticsActionsDialog) {
-        RootMountDiagnosticsActionsDialog(
-            onDismiss = { showRootDiagnosticsActionsDialog = false },
-            onCopy = {
-                showRootDiagnosticsActionsDialog = false
-                scope.launch {
-                    val content = viewModel.readRootMountDiagnostics() ?: return@launch
-                    val clipboard = context.getSystemService(ClipboardManager::class.java)
-                    if (clipboard == null) {
-                        context.toast(context.getString(R.string.root_mount_diagnostics_copy_failed))
-                        return@launch
-                    }
-                    clipboard.setPrimaryClip(
-                        ClipData.newPlainText("Root mount diagnostics", content)
-                    )
-                    context.toast(context.getString(R.string.root_mount_diagnostics_copy_success))
-                }
-            },
-            onExport = {
-                showRootDiagnosticsActionsDialog = false
-                openRootDiagnosticsExportPicker()
-            }
-        )
-    }
 
-    if (showRootDiagnosticsExportPicker && useCustomFilePicker) {
-        PathSelectorDialog(
-            roots = storageRoots,
-            onSelect = { path ->
-                if (path == null) {
-                    showRootDiagnosticsExportPicker = false
-                    pendingRootDiagnosticsFileName = null
-                }
-            },
-            fileFilter = { false },
-            allowDirectorySelection = true,
-            fileTypeLabel = ".txt",
-            confirmButtonText = stringResource(R.string.save),
-            onConfirm = { directory ->
-                rootDiagnosticsExportFileDialogState = RootDiagnosticsExportDialogState(
-                    directory = directory,
-                    fileName = pendingRootDiagnosticsFileName
-                        ?: FilenameUtils.timestampedLogFileName("root-mount")
-                )
-            },
-            lastDirectoryPreference = prefs.rootMountDiagnosticsExportLastDirectory
-        )
-    }
 
-    rootDiagnosticsExportFileDialogState?.let { state ->
-        ExportRootDiagnosticsFileNameDialog(
-            initialName = state.fileName,
-            onDismiss = {
-                rootDiagnosticsExportFileDialogState = null
-                pendingRootDiagnosticsFileName = null
-            },
-            onConfirm = { fileName ->
-                val trimmedName = fileName.trim()
-                if (trimmedName.isBlank()) return@ExportRootDiagnosticsFileNameDialog
-                val finalName = if (trimmedName.endsWith(".txt", ignoreCase = true)) {
-                    trimmedName
-                } else {
-                    "$trimmedName.txt"
-                }
-                rootDiagnosticsExportFileDialogState = null
-                pendingRootDiagnosticsFileName = null
-                val target = state.directory.resolve(finalName)
-                if (Files.exists(target)) {
-                    pendingRootDiagnosticsExportConfirmation =
-                        PendingRootDiagnosticsExportConfirmation(state.directory, finalName)
-                } else {
-                    rootDiagnosticsExportInProgress = true
-                    viewModel.exportRootMountDiagnosticsToPath(target) { success ->
-                        rootDiagnosticsExportInProgress = false
-                        if (success) showRootDiagnosticsExportPicker = false
-                    }
-                }
-            }
-        )
-    }
 
-    pendingRootDiagnosticsExportConfirmation?.let { state ->
-        ConfirmDialog(
-            onDismiss = {
-                pendingRootDiagnosticsExportConfirmation = null
-                rootDiagnosticsExportFileDialogState =
-                    RootDiagnosticsExportDialogState(state.directory, state.fileName)
-            },
-            onConfirm = {
-                pendingRootDiagnosticsExportConfirmation = null
-                rootDiagnosticsExportInProgress = true
-                viewModel.exportRootMountDiagnosticsToPath(
-                    state.directory.resolve(state.fileName)
-                ) { success ->
-                    rootDiagnosticsExportInProgress = false
-                    if (success) showRootDiagnosticsExportPicker = false
-                }
-            },
-            title = stringResource(R.string.export_overwrite_title),
-            description = stringResource(R.string.export_overwrite_description, state.fileName),
-            icon = Icons.Outlined.WarningAmber
-        )
-    }
-
-    if (rootDiagnosticsExportInProgress) {
-        AlertDialog(
-            onDismissRequest = {},
-            icon = {
-                Icon(
-                    Icons.Outlined.Description,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
-                )
-            },
-            title = {
-                Text(
-                    stringResource(R.string.root_mount_diagnostics_save_title),
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            },
-            text = {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        stringResource(R.string.root_mount_diagnostics_exporting),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    LinearProgressIndicator(
-                        modifier = Modifier
-                            .fillMaxWidth(0.7f)
-                            .clip(RoundedCornerShape(999.dp))
-                    )
-                }
-            },
-            confirmButton = {},
-            dismissButton = {},
-            shape = MaterialTheme.shapes.extraLarge.withClassicCorner(28.dp)
-        )
-    }
-
-    if (viewModel.isDeletingSavedRootApp) {
-        TransparentLoadingDialog(
-            message = stringResource(R.string.delete_root_mount_saved_app_progress)
-        )
-    }
 
     val scrollBehavior = rememberAppBarScrollBehavior()
 
@@ -992,7 +728,6 @@ fun InstalledAppInfoScreen(
             )
         },
         modifier = Modifier
-            .blur(if (viewModel.isDeletingSavedRootApp) 16.dp else 0.dp)
             .nestedScroll(scrollBehavior.nestedScrollConnection),
     ) { paddingValues ->
         InterceptBackHandler(enabled = viewModel.isInstalling) {
@@ -1004,22 +739,7 @@ fun InstalledAppInfoScreen(
                 .padding(paddingValues)
         ) {
             val installedApp = installedAppState ?: return@ColumnWithScrollbar
-            val supportsRootMount = viewModel.supportsRootMount
-            val displayInstallType = if (
-                installedApp.installType == InstallType.MOUNT && !supportsRootMount
-            ) {
-                InstallType.SAVED
-            } else {
-                installedApp.installType
-            }
-            val installerLabelType = if (
-                displayInstallType == InstallType.MOUNT &&
-                viewModel.isPlayStoreInstallerSource
-            ) {
-                InstallType.ROOT_PLAY_STORE
-            } else {
-                displayInstallType
-            }
+            val displayInstallType = installedApp.installType
             val displayPackageName = if (displayInstallType == InstallType.SAVED) {
                 installedApp.originalPackageName.takeIf { it.isNotBlank() }
                     ?: savedAppBasePackage(installedApp.currentPackageName)
@@ -1027,53 +747,6 @@ fun InstalledAppInfoScreen(
                 installedApp.currentPackageName
             }
 
-            if (displayInstallType == InstallType.MOUNT) {
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
-                    )
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.Top,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Surface(
-                            shape = MaterialTheme.shapes.small,
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                            modifier = Modifier.size(28.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Outlined.WarningAmber,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.root_mount_update_guidance_title),
-                                style = MaterialTheme.typography.titleSmall
-                            )
-                            Text(
-                                text = stringResource(R.string.root_mount_safe_update_notice),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-            }
 
             Row(
                 modifier = Modifier
@@ -1127,23 +800,6 @@ fun InstalledAppInfoScreen(
                             abiLabel,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                    if (displayInstallType == InstallType.MOUNT) {
-                        val mountStatusText = when (viewModel.mountOperation) {
-                            InstalledAppInfoViewModel.MountOperation.UNMOUNTING -> stringResource(R.string.unmounting)
-                            InstalledAppInfoViewModel.MountOperation.MOUNTING -> stringResource(R.string.mounting_ellipsis)
-                            InstalledAppInfoViewModel.MountOperation.REPAIRING -> stringResource(R.string.root_mount_repair_progress)
-                            null -> if (viewModel.isMounted) {
-                                stringResource(R.string.mounted)
-                            } else {
-                                stringResource(R.string.not_mounted)
-                            }
-                        }
-                        Text(
-                            text = mountStatusText,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -1205,9 +861,6 @@ fun InstalledAppInfoScreen(
         if (!useCustomFilePicker) {
             exportFileDialogState = null
             pendingExportConfirmation = null
-            rootDiagnosticsExportFileDialogState = null
-            pendingRootDiagnosticsExportConfirmation = null
-            showRootDiagnosticsExportPicker = false
         }
     }
     exportFileDialogState?.let { state ->
@@ -1298,73 +951,13 @@ fun InstalledAppInfoScreen(
         )
     }
     Column(modifier = Modifier.fillMaxWidth()) {
-        val installType = remember(
-            installedApp.installType,
-            viewModel.primaryInstallerIsMount,
-            hasRoot,
-            supportsRootMount
-        ) {
-            when {
-                installedApp.installType == InstallType.MOUNT && !supportsRootMount ->
-                    InstallType.SAVED
-                installedApp.installType == InstallType.SAVED &&
-                    viewModel.primaryInstallerIsMount &&
-                    hasRoot &&
-                    supportsRootMount -> InstallType.MOUNT
-                else -> installedApp.installType
-            }
-        }
-        val rootRequiredText = stringResource(R.string.installer_status_requires_root)
-        val primaryInstallerIsMount = viewModel.primaryInstallerIsMount
-        val isMounted = viewModel.isMounted
-
-        fun triggerSavedAppInstall() {
-            if (
-                primaryInstallerIsMount &&
-                supportsRootMount &&
-                installType != InstallType.MOUNT
-            ) {
-                val action = if (isInstalledOnDevice) MountWarningAction.UPDATE else MountWarningAction.INSTALL
-                viewModel.showMountWarning(action, MountWarningReason.PRIMARY_IS_MOUNT_FOR_NON_MOUNT_APP)
-            } else {
-                viewModel.installSavedApp()
-            }
-        }
-
-        fun handleInstallOrUpdate() {
-            when (installType) {
-                InstallType.MOUNT -> {
-                    if (!primaryInstallerIsMount) {
-                        val action = if (isMounted) MountWarningAction.UPDATE else MountWarningAction.INSTALL
-                        viewModel.showMountWarning(action, MountWarningReason.PRIMARY_NOT_MOUNT_FOR_MOUNT_APP)
-                    } else {
-                        if (isMounted) viewModel.remountSavedInstallation() else viewModel.mountOrUnmount()
-                    }
-                }
-                else -> triggerSavedAppInstall()
-            }
-        }
+        val installType = installedApp.installType
 
         fun handleUninstall() {
-            when (installType) {
-                InstallType.MOUNT -> {
-                    if (isMounted) viewModel.unmountSavedInstallation()
-                }
-                InstallType.SAVED -> {
-                    if (isInstalledOnDevice) {
-                        if (primaryInstallerIsMount && supportsRootMount) {
-                            viewModel.showMountWarning(
-                                MountWarningAction.UNINSTALL,
-                                MountWarningReason.PRIMARY_IS_MOUNT_FOR_NON_MOUNT_APP
-                            )
-                        } else {
-                            showSavedUninstallDialog = true
-                        }
-                    }
-                }
-                else -> {
-                    if (isInstalledOnDevice) showUninstallDialog = true
-                }
+            if (installType == InstallType.SAVED) {
+                if (isInstalledOnDevice) showSavedUninstallDialog = true
+            } else {
+                if (isInstalledOnDevice) showUninstallDialog = true
             }
         }
 
@@ -1374,8 +967,6 @@ fun InstalledAppInfoScreen(
                 else -> if (viewModel.hasSavedCopy) showSavedEntryDeleteDialog = true
             }
         }
-
-        RootRestoreDowngradeDialog(viewModel)
 
         LaunchedEffect(pendingAction, installedApp.currentPackageName) {
             val action = pendingAction ?: return@LaunchedEffect
@@ -1389,15 +980,7 @@ fun InstalledAppInfoScreen(
                     pendingAction = null
                 }
                 InstalledAppAction.INSTALL_OR_UPDATE -> {
-                    handleInstallOrUpdate()
-                    pendingAction = null
-                }
-                InstalledAppAction.REPAIR_ROOT_MOUNT -> {
-                    viewModel.repairRootMount()
-                    pendingAction = null
-                }
-                InstalledAppAction.EXPORT_ROOT_MOUNT_DIAGNOSTICS -> {
-                    showRootDiagnosticsActionsDialog = true
+                    viewModel.installSavedApp()
                     pendingAction = null
                 }
                 InstalledAppAction.UNINSTALL -> {
@@ -1418,7 +1001,7 @@ fun InstalledAppInfoScreen(
         PrimaryActionButton(
             text = stringResource(R.string.repatch),
             icon = Icons.Outlined.Update,
-            enabled = !appliedSelection.isNullOrEmpty() && (installType != InstallType.MOUNT || !viewModel.isRootMountBusy),
+            enabled = !appliedSelection.isNullOrEmpty(),
             onClick = ::requestRepatch,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
         )
@@ -1428,7 +1011,7 @@ fun InstalledAppInfoScreen(
                 FlatActionTile(
                     title = stringResource(R.string.open_app),
                     icon = Icons.AutoMirrored.Outlined.OpenInNew,
-                    enabled = isInstalledOnDevice && (installType != InstallType.MOUNT || !viewModel.isRootMountBusy),
+                    enabled = isInstalledOnDevice,
                     onClick = viewModel::launch,
                     modifier = Modifier.weight(1f)
                 )
@@ -1437,8 +1020,6 @@ fun InstalledAppInfoScreen(
 
         when (installType) {
             InstallType.DEFAULT,
-            InstallType.PLAY_STORE,
-            InstallType.ROOT_PLAY_STORE,
             InstallType.CUSTOM,
             InstallType.SHIZUKU,
             InstallType.SHIZUKU_PLAY_STORE -> {
@@ -1462,7 +1043,7 @@ fun InstalledAppInfoScreen(
                                 if (isInstalledOnDevice) R.string.update_saved_app else R.string.install_saved_app
                             ),
                             icon = Icons.Outlined.InstallMobile,
-                            onClick = ::triggerSavedAppInstall,
+                            onClick = viewModel::installSavedApp,
                             modifier = Modifier.weight(1f)
                         )
                         FlatActionTile(
@@ -1490,87 +1071,6 @@ fun InstalledAppInfoScreen(
                             onClick = { showSavedEntryDeleteDialog = true },
                             destructive = true,
                             modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-            }
-
-            InstallType.MOUNT -> {
-                if (showSavedEntryDeleteDialog) {
-                    ConfirmDialog(
-                        onDismiss = { showSavedEntryDeleteDialog = false },
-                        onConfirm = {
-                            showSavedEntryDeleteDialog = false
-                            viewModel.deleteSavedEntry()
-                        },
-                        title = stringResource(R.string.delete_root_mount_saved_app_title),
-                        description = stringResource(R.string.delete_root_mount_saved_app_description),
-                        icon = Icons.Outlined.Delete
-                    )
-                }
-                ActionTileRow {
-                    openTile()
-                    FlatActionTile(
-                        title = stringResource(R.string.export),
-                        icon = Icons.Outlined.Save,
-                        onClick = { openExportPicker() },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                FlatActionRow(
-                    title = stringResource(R.string.app_action_forget),
-                    icon = Icons.Outlined.DeleteSweep,
-                    enabled = !viewModel.isRootMountBusy,
-                    onClick = { showSavedEntryDeleteDialog = true },
-                    destructive = true
-                )
-                FlatDivider()
-                FlatActionRow(
-                    title = stringResource(R.string.root_mount_tools),
-                    icon = Icons.Outlined.SettingsBackupRestore,
-                    trailing = {
-                        ArrowButton(
-                            modifier = Modifier.size(22.dp),
-                            expanded = !rootMountToolsCollapsed,
-                            onClick = null
-                        )
-                    },
-                    onClick = {
-                        scope.launch {
-                            prefs.rootMountToolsCollapsed.update(!rootMountToolsCollapsed)
-                        }
-                    }
-                )
-                AnimatedVisibility(visible = !rootMountToolsCollapsed) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        FlatDivider()
-                        FlatActionRow(
-                            title = stringResource(
-                                if (viewModel.isMounted) R.string.root_mount_use_stock
-                                else R.string.mount
-                            ),
-                            icon = Icons.Outlined.Circle,
-                            enabled = !viewModel.isRootMountBusy,
-                            onClick = {
-                                if (viewModel.isMounted) {
-                                    viewModel.unmountSavedInstallation()
-                                } else {
-                                    viewModel.mountOrUnmount()
-                                }
-                            }
-                        )
-                        FlatDivider()
-                        FlatActionRow(
-                            title = stringResource(R.string.root_mount_repair),
-                            icon = Icons.Outlined.SettingsBackupRestore,
-                            enabled = !viewModel.isRootMountBusy,
-                            onClick = viewModel::repairRootMount
-                        )
-                        FlatDivider()
-                        FlatActionRow(
-                            title = stringResource(R.string.root_mount_export_diagnostics),
-                            icon = Icons.Outlined.Save,
-                            onClick = { showRootDiagnosticsActionsDialog = true }
                         )
                     }
                 }
@@ -1608,7 +1108,7 @@ fun InstalledAppInfoScreen(
                             if (isInstalledOnDevice) R.string.update_saved_app else R.string.install_saved_app
                         ),
                         icon = Icons.Outlined.InstallMobile,
-                        onClick = ::triggerSavedAppInstall,
+                        onClick = viewModel::installSavedApp,
                         modifier = Modifier.weight(1f)
                     )
                     FlatActionTile(
@@ -1666,11 +1166,11 @@ fun InstalledAppInfoScreen(
 
                 DetailRow(
                     stringResource(R.string.install_type),
-                    if (installerLabelType == InstallType.CUSTOM) {
+                    if (displayInstallType == InstallType.CUSTOM) {
                         viewModel.customInstallerLabel
-                            ?: stringResource(installerLabelType.stringResource)
+                            ?: stringResource(displayInstallType.stringResource)
                     } else {
-                        stringResource(installerLabelType.stringResource)
+                        stringResource(displayInstallType.stringResource)
                     }
                 )
 
@@ -1865,164 +1365,7 @@ fun UninstallDialog(
     }
 )
 
-@Composable
-internal fun RootMountDiagnosticsActionsDialog(
-    onDismiss: () -> Unit,
-    onCopy: () -> Unit,
-    onExport: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Outlined.Description, contentDescription = null) },
-        title = {
-            CenteredDialogTitle(stringResource(R.string.root_mount_diagnostics_dialog_title))
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = stringResource(R.string.root_mount_diagnostics_dialog_description),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                ElevatedCard(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(onClick = onCopy)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.ContentCopy,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                text = stringResource(R.string.root_mount_diagnostics_dialog_copy),
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                            Text(
-                                text = stringResource(
-                                    R.string.root_mount_diagnostics_dialog_copy_description
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-                ElevatedCard(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(onClick = onExport)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Description,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                text = stringResource(R.string.root_mount_diagnostics_dialog_export),
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                            Text(
-                                text = stringResource(
-                                    R.string.root_mount_diagnostics_dialog_export_description
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.cancel))
-            }
-        },
-        dismissButton = {}
-    )
-}
-
-@Composable
-internal fun ExportRootDiagnosticsFileNameDialog(
-    initialName: String,
-    onDismiss: () -> Unit,
-    onConfirm: (String) -> Unit
-) {
-    var fileName by rememberSaveable(initialName) { mutableStateOf(initialName) }
-    val trimmedName = fileName.trim()
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                stringResource(R.string.root_mount_diagnostics_save_title),
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
-            )
-        },
-        icon = {
-            Icon(
-                Icons.Outlined.Description,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary
-            )
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onConfirm(trimmedName) },
-                enabled = trimmedName.isNotEmpty()
-            ) {
-                Text(stringResource(R.string.save))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.cancel))
-            }
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = stringResource(R.string.file_name),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.labelMedium,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = fileName,
-                    onValueChange = { fileName = it },
-                    placeholder = { Text(stringResource(R.string.dialog_input_placeholder)) },
-                    singleLine = true
-                )
-            }
-        }
-    )
-}
-
 private enum class RepatchStep { CHECK_SOURCE, SHOW_WARNING, CONFIRMED }
-
-private data class RootDiagnosticsExportDialogState(
-    val directory: Path,
-    val fileName: String
-)
-
-private data class PendingRootDiagnosticsExportConfirmation(
-    val directory: Path,
-    val fileName: String
-)
 
 private data class ExportSavedApkDialogState(
     val directory: Path,

@@ -24,7 +24,6 @@ import app.universal.patch.manager.domain.batch.canInstallBatchItem
 import app.universal.patch.manager.domain.batch.BatchItemState
 import app.universal.patch.manager.domain.batch.BatchPatchItem
 import app.universal.patch.manager.domain.installer.InstallerManager
-import app.universal.patch.manager.domain.installer.installerTokenSelectableForPatchedOutput
 import app.universal.patch.manager.domain.manager.PreferencesManager
 import app.universal.patch.manager.ui.component.ConfirmDialog
 import app.universal.patch.manager.ui.component.RememberedCreateDocument
@@ -59,7 +58,7 @@ internal fun rememberBatchResultActions(
     val context = LocalContext.current
     val currentInstallerPickerItemKey by rememberUpdatedState(
         item?.let { current ->
-            Triple(current.key, current.patchedFile?.absolutePath, current.useMount)
+            current.key to current.patchedFile?.absolutePath
         }
     )
     val prefs: PreferencesManager = koinInject()
@@ -92,10 +91,8 @@ internal fun rememberBatchResultActions(
     var showLogExportPicker by rememberSaveable { mutableStateOf(false) }
     var showLogActionsDialog by rememberSaveable { mutableStateOf(false) }
     var showInstallerPicker by rememberSaveable { mutableStateOf(false) }
-    var installerPickerSupportsRootMount by remember { mutableStateOf(false) }
-    var installerPickerSupportsRootMountPackage by remember { mutableStateOf(false) }
     var installerPickerEligibilityItemKey by remember {
-        mutableStateOf<Triple<String, String?, Boolean>?>(null)
+        mutableStateOf<Pair<String, String?>?>(null)
     }
     var pendingPermissionPicker by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingLogExportFileName by rememberSaveable { mutableStateOf<String?>(null) }
@@ -177,20 +174,8 @@ internal fun rememberBatchResultActions(
     }
 
     suspend fun refreshInstallerPickerEligibility(requestedItem: BatchPatchItem): Boolean {
-        val requestedItemKey = Triple(
-            requestedItem.key,
-            requestedItem.patchedFile?.absolutePath,
-            requestedItem.useMount
-        )
-        val (supportsRootMount, supportsRootMountPackage) = withContext(Dispatchers.IO) {
-            val packageCompatible = viewModel.supportsRootMountPackage(requestedItem.key)
-            val modeOverrideCompatible =
-                !requestedItem.useMount && viewModel.supportsRootMount(requestedItem.key)
-            modeOverrideCompatible to packageCompatible
-        }
+        val requestedItemKey = requestedItem.key to requestedItem.patchedFile?.absolutePath
         if (currentInstallerPickerItemKey != requestedItemKey) return false
-        installerPickerSupportsRootMount = supportsRootMount
-        installerPickerSupportsRootMountPackage = supportsRootMountPackage
         installerPickerEligibilityItemKey = requestedItemKey
         return true
     }
@@ -221,16 +206,7 @@ internal fun rememberBatchResultActions(
             options = installerManager.listEntries(
                 target = InstallerManager.InstallTarget.PATCHER,
                 includeNone = false
-            ).filter { entry ->
-                installerTokenSelectableForPatchedOutput(
-                    token = entry.token,
-                    useMount = item.useMount,
-                    supportsRootMount = installerPickerSupportsRootMount
-                )
-            }.filterNot { entry ->
-                entry.token == InstallerManager.Token.AutoSaved &&
-                    !installerPickerSupportsRootMountPackage
-            },
+            ),
             onDismiss = { showInstallerPicker = false },
             onConfirm = { token ->
                 showInstallerPicker = false

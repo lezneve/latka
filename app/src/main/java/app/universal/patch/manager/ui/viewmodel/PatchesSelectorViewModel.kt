@@ -38,11 +38,9 @@ import app.universal.patch.manager.patcher.patch.PatchBundleType
 import app.universal.patch.manager.patcher.patch.PatchBundleInfo
 import app.universal.patch.manager.patcher.patch.PatchBundleInfo.Extensions.toPatchSelection
 import app.universal.patch.manager.patcher.patch.PatchInfo
+import app.universal.patch.manager.patcher.patch.PatchInstallerType
 import app.universal.patch.manager.patcher.patch.PatchLockState
-import app.universal.patch.manager.patcher.patch.isGmsCoreSupportKey
 import app.universal.patch.manager.patcher.patch.applyAvailability
-import app.universal.patch.manager.patcher.patch.installerTypeFor
-import app.universal.patch.manager.patcher.patch.removeGmsCoreSupport
 import app.universal.patch.manager.patcher.patch.hasRequiredValue
 import app.universal.patch.manager.patcher.split.SplitApkInspector
 import app.universal.patch.manager.patcher.split.SplitApkPreparer
@@ -123,13 +121,8 @@ class PatchesSelectorViewModel(input: SelectedApplicationInfo.PatchesSelector.Vi
         get() = packageName
     val currentAppVersion: String?
         get() = selectedApkVersion(selectedAppInfo.value) ?: appVersion
-    private val installerType = installerTypeFor(input.useMount)
+    private val installerType = PatchInstallerType.STANDARD
     private val patchAvailabilityEnabled = prefs.patchAvailabilityEnabled.getBlocking()
-    private val removeGmsCoreForMount = input.useMount &&
-        installerManager.baseInstallerToken(installerManager.getPrimaryToken()) ==
-            InstallerManager.Token.AutoSaved &&
-        prefs.removeGmsCoreForPrimaryMount.getBlocking()
-
     var selectionWarningEnabled by mutableStateOf(true)
         private set
     var allowUniversalPatches by mutableStateOf(true)
@@ -815,16 +808,12 @@ class PatchesSelectorViewModel(input: SelectedApplicationInfo.PatchesSelector.Vi
                 .associateBy(PatchInfo::name)
         },
         patchAvailabilityEnabled
-    ).removeGmsCoreSupport(removeGmsCoreForMount)
+    )
 
     private fun isDefaultSelected(patch: PatchInfo): Boolean =
-        !(removeGmsCoreForMount && patch.name.isGmsCoreSupportKey()) &&
-            patch.defaultSelected(installerType, patchAvailabilityEnabled)
+        patch.defaultSelected(installerType, patchAvailabilityEnabled)
 
     private fun effectiveLockState(bundleUid: Int, patch: PatchInfo): PatchLockState {
-        if (removeGmsCoreForMount && patch.name.isGmsCoreSupportKey()) {
-            return PatchLockState.LOCKED_OFF
-        }
         val lockState = patch.lockState(installerType, patchAvailabilityEnabled)
         // Required patches apply only after their bundle is part of the custom selection.
         if (lockState == PatchLockState.LOCKED_ON &&

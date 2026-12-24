@@ -337,3 +337,15 @@ val MIGRATION_22_23 = object : Migration(22, 23) {
         db.execSQL("ALTER TABLE patch_selections ADD COLUMN edited_builds TEXT NOT NULL DEFAULT '[]'")
     }
 }
+
+val MIGRATION_23_24 = object : Migration(23, 24) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("DROP TABLE IF EXISTS lsposed_modules")
+        // Root mount and root attribution were removed. A mounted app keeps only its saved APK.
+        db.execSQL("UPDATE installed_app SET install_type = 'SAVED' WHERE install_type = 'MOUNT'")
+        db.execSQL(
+            "UPDATE installed_app SET install_type = 'DEFAULT' " +
+                "WHERE install_type IN ('PLAY_STORE', 'ROOT_PLAY_STORE')"
+        )
+    }
+}

@@ -9,7 +9,7 @@ it grew out of [universal patch manager](https://github.com/Jman-Github/Universa
 - takes the apk from an installed app, a local file or apkmirror. split packages are merged into one apk.
 - patches with morphe, revanced and reseam patch bundles. each patcher engine is a separate apk that is loaded only when used.
 - slims the patched apk before signing (on by default, switch in settings): keeps the native libraries for this phone's processor and the translations for its languages and english. a removed language cannot be chosen until you patch again. on one patched youtube 21.35.448 apk this took it from 216 to 100 MB; one file, not a guarantee.
-- installs through the system installer, shizuku or a root mount.
+- installs through the system installer or shizuku.
 
 apkmirror is read with one request at a time. a refusal or a human check stops the download; latka does not solve or bypass checks.
 

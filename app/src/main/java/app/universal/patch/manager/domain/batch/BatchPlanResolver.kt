@@ -14,8 +14,6 @@ import app.universal.patch.manager.data.room.profile.PatchProfilePayload
 import app.universal.patch.manager.domain.bundles.PatchBundleSource
 import app.universal.patch.manager.domain.manager.PreferencesManager
 import app.universal.patch.manager.domain.installer.InstallerManager
-import app.universal.patch.manager.domain.installer.RootInstaller
-import app.universal.patch.manager.domain.installer.installerTokenMatchesPatchMode
 import app.universal.patch.manager.domain.repository.InstalledAppRepository
 import app.universal.patch.manager.domain.repository.PatchBundleRepository
 import app.universal.patch.manager.domain.repository.PatchOptionsRepository
@@ -30,10 +28,9 @@ import app.universal.patch.manager.domain.repository.toSignatureMap
 import app.universal.patch.manager.patcher.patch.PatchBundleInfo
 import app.universal.patch.manager.patcher.patch.PatchBundleType
 import app.universal.patch.manager.patcher.patch.PatchInfo
+import app.universal.patch.manager.patcher.patch.PatchInstallerType
 import app.universal.patch.manager.patcher.patch.applyAvailability
 import app.universal.patch.manager.patcher.patch.forEditedBuilds
-import app.universal.patch.manager.patcher.patch.installerTypeFor
-import app.universal.patch.manager.patcher.patch.removeGmsCoreSupport
 import app.universal.patch.manager.patcher.split.SplitApkInspector
 import app.universal.patch.manager.patcher.split.SplitApkPreparer
 import app.universal.patch.manager.ui.model.DownloadPatchScope
@@ -60,20 +57,18 @@ class BatchPlanResolver(
     private val patchOptionsRepository: PatchOptionsRepository,
     private val patchProfileRepository: PatchProfileRepository,
     private val installerManager: InstallerManager,
-    private val rootInstaller: RootInstaller,
     private val prefs: PreferencesManager,
     private val fs: Filesystem,
     private val pm: PM
 ) {
     suspend fun resolve(
         packageNames: List<String>,
-        forcedUseMount: Boolean? = null,
         planDownloads: Boolean = false,
     ): List<BatchPatchItem> = coroutineScope {
         packageNames.distinct().map { packageName ->
             async {
                 // Keyed by the requested target, so a retry resolves the same saved variant.
-                resolveItem(packageName, forcedUseMount = forcedUseMount, planDownloads = planDownloads)
+                resolveItem(packageName, planDownloads = planDownloads)
                     .copy(key = packageName)
             }
         }.awaitAll()
@@ -81,7 +76,6 @@ class BatchPlanResolver(
 
     suspend fun resolveRetry(
         items: List<BatchPatchItem>,
-        forcedUseMount: Boolean?,
         retry: BatchRunState,
     ): List<BatchPatchItem> = coroutineScope {
         items.map { item -> async {
@@ -91,7 +85,6 @@ class BatchPlanResolver(
                 resolveItem(
                     targetIdentifier = item.key,
                     recordedPackageName = item.packageName.takeUnless { it == item.key },
-                    forcedUseMount = forcedUseMount,
                 ).copy(key = item.key)
             } else {
                 // Keep picker edits, but recheck installed inputs before the worker reopens them by name.
@@ -99,7 +92,6 @@ class BatchPlanResolver(
                     targetIdentifier = item.sourceEntryKey ?: item.key,
                     recordedPackageName = item.packageName,
                     attachedInput = item.input,
-                    forcedUseMount = forcedUseMount ?: item.useMount,
                     requested = request,
                     retry = retry,
                 ).copy(key = item.key, signatureWorkflow = item.signatureWorkflow)
@@ -123,7 +115,6 @@ class BatchPlanResolver(
                     recordedPackageName = row?.packageName
                         ?: entry.input.packageName.takeIf { entry.sourceEntryKey != null },
                     attachedInput = entry.input,
-                    forcedUseMount = entry.useMount,
                     requested = entry.requestedConfiguration(),
                     retry = retry,
                 )
@@ -140,13 +131,12 @@ class BatchPlanResolver(
         attachedFile: File? = null,
         attachedInput: SelectedApp? = null,
         forcedUseMount: Boolean? = null
-    ): BatchPatchItem = resolveItem(targetIdentifier, attachedFile, attachedInput, forcedUseMount)
+    ): BatchPatchItem = resolveItem(targetIdentifier, attachedFile, attachedInput)
 
     private suspend fun resolveItem(
         targetIdentifier: String?,
         attachedFile: File? = null,
         attachedInput: SelectedApp? = null,
-        forcedUseMount: Boolean? = null,
         requested: BatchConfiguration? = null,
         recordedPackageName: String? = null,
         retry: BatchRunState? = null,
@@ -464,25 +454,15 @@ class BatchPlanResolver(
         }
         val chosen = requested?.forCurrentSources(sourceMap) ?: validSavedConfiguration
         val savedProfileInstallerToken = validSavedConfiguration?.installerToken
-        val mountRequested = mountRequestedFor(
-            forcedUseMount = forcedUseMount,
-            rememberedUseMount = installedRecord?.useMount,
-            installerToken = savedProfileInstallerToken,
-        )
-        val useMount = mountRequested && rootInstaller.hasRootAccess()
         val profileInstallerToken = savedProfileInstallerToken?.takeIf { token ->
-            installerTokenMatchesPatchMode(installerManager.parseToken(token), useMount)
+            installerManager.parseToken(token) != InstallerManager.Token.None
         }
-        val installerType = installerTypeFor(useMount)
+        val installerType = PatchInstallerType.STANDARD
         val patchesByBundle = bundles.associate { bundle ->
             bundle.uid to bundle.patchSequence(allowIncompatible || mismatch)
                 .associateBy(PatchInfo::name)
         }
         val availabilityEnabled = prefs.patchAvailabilityEnabled.get()
-        val removeGmsCore = useMount &&
-            installerManager.baseInstallerToken(installerManager.getPrimaryToken()) ==
-                InstallerManager.Token.AutoSaved &&
-            prefs.removeGmsCoreForPrimaryMount.get()
         val requestedSelection = chosen.selectionForInput(bundleMap) {
             bundles.associate { bundle ->
                 bundle.uid to bundle.patchSequence(allowIncompatible || mismatch)
@@ -513,7 +493,6 @@ class BatchPlanResolver(
             missingSources = chosen?.missingSources.orEmpty(),
         ) { canonical ->
             canonical.applyAvailability(installerType, patchesByBundle, availabilityEnabled)
-                .removeGmsCoreSupport(removeGmsCore)
         }
         val state = plan.stateForInput(hasBundles = bundles.isNotEmpty(), versionMismatch = mismatch)
 
@@ -554,9 +533,8 @@ class BatchPlanResolver(
             sourceEntryKey = sourceEntryKey,
             profileInstallerToken = profileInstallerToken,
             signatureWorkflow = signatureWorkflow,
-            useMount = useMount,
-        ).retainBatchRequest(chosen, forcedUseMount, sources)
-    }.let { if (it.input == null) it.retainBatchRequest(requested, forcedUseMount) else it }
+        ).retainBatchRequest(chosen, sources)
+    }.let { if (it.input == null) it.retainBatchRequest(requested) else it }
 
     suspend fun findOutdatedPackages(
         onlyAutoPatchEnabled: Boolean = false
@@ -618,7 +596,6 @@ class BatchPlanResolver(
             recordedPackageName = item.packageName,
             attachedFile = file,
             attachedInput = input,
-            forcedUseMount = item.useMount,
             requested = item.heldBatchConfiguration(),
         )
         val checked = if (item.forceVersionMismatch) resolved.withVersionOverride() else resolved
@@ -626,23 +603,6 @@ class BatchPlanResolver(
             signatureWorkflow = item.signatureWorkflow,
             key = item.key,
         )
-    }
-
-    // Code adapted from Morphe, see third-party/NOTICE for more information.
-    // https://github.com/MorpheApp/morphe-manager/pull/747
-    private fun mountRequestedFor(
-        forcedUseMount: Boolean?,
-        rememberedUseMount: Boolean?,
-        installerToken: String?,
-    ): Boolean {
-        forcedUseMount?.let { return it }
-        rememberedUseMount?.let { return it }
-        installerToken?.let {
-            return installerManager.baseInstallerToken(installerManager.parseToken(it)) ==
-                InstallerManager.Token.AutoSaved
-        }
-        return installerManager.baseInstallerToken(installerManager.getPrimaryToken()) ==
-            InstallerManager.Token.AutoSaved
     }
 
     private fun appName(
@@ -685,7 +645,7 @@ internal fun PatchProfilePayload?.unavailableBatchRequest(resolved: PatchSelecti
 }
 
 internal fun BatchPatchItem.retainBatchRequest(
-    request: BatchConfiguration?, forcedUseMount: Boolean?, sources: List<PatchBundleSource> = emptyList(),
+    request: BatchConfiguration?, sources: List<PatchBundleSource> = emptyList(),
 ): BatchPatchItem {
     if (request == null) return this
     // An invalid attachment returns before source lookup. The next attempt still needs the original identities.
@@ -693,7 +653,7 @@ internal fun BatchPatchItem.retainBatchRequest(
         selection = request.selection, options = request.options.orEmpty(), optionDraft = null,
         selectionPayload = request.restoredRequest, pendingMorpheOptions = request.pendingOptions,
         downloadScope = request.downloadScope,
-        useMount = forcedUseMount ?: useMount, preserveOnAttach = request.preserveOnAttach,
+        preserveOnAttach = request.preserveOnAttach,
         followsPickerDefaults = request.followsPickerDefaults,
     )
     val recorded = request.restoredRequest?.takeUnless { request.followsPickerDefaults } ?: return this

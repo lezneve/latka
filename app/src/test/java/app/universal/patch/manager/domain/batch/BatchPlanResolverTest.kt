@@ -236,7 +236,7 @@ class BatchPlanResolverTest {
     @Test
     fun `a same-version sibling install cannot become the failed row's patch input`() {
         val queued = SelectedApp.Installed("pkg", "1.0", 42L)
-        val failed = ManualBatchPatchEntry(queued, mapOf(2 to setOf("Second")), emptyMap(), false, key = "pkg#2")
+        val failed = ManualBatchPatchEntry(queued, mapOf(2 to setOf("Second")), emptyMap(), key = "pkg#2")
             .failedPlanItem("failed")
         val sibling = failed.copy(key = "pkg", state = BatchItemState.SUCCEEDED,
             selection = mapOf(1 to setOf("First")), installOutcome = BatchInstallOutcome.INSTALLED,
@@ -271,7 +271,7 @@ class BatchPlanResolverTest {
         val options = mapOf(7 to mapOf("Chosen" to mapOf("choice" to "custom")))
         val initial = BatchPatchItem("pkg", "App", "1.0", 42L, queued, mapOf(7 to setOf("Default")), emptyMap(),
             bundles = listOf(BatchBundleRef(7, "Bundle", null, setOf("Default", "Chosen"))),
-            state = BatchItemState.READY, useMount = true)
+            state = BatchItemState.READY)
         val failed = initial.withPickerConfiguration(chosen, options).copy(state = BatchItemState.FAILED)
         val result = BatchRunState(listOf(failed), BatchPhase.FINISHED, BatchInstallPolicy.SAVE_ONLY)
         val request = requireNotNull(failed.heldBatchConfiguration())
@@ -283,11 +283,11 @@ class BatchPlanResolverTest {
             assertEquals(original, result.installedInputForRetry(queued, current, false, original))
         }
         val waiting = BatchPatchItem("pkg", "App", null, null, null, emptyMap(), emptyMap(),
-            bundles = emptyList(), state = BatchItemState.NEEDS_APK).retainBatchRequest(request, failed.useMount)
+            bundles = emptyList(), state = BatchItemState.NEEDS_APK).retainBatchRequest(request)
         assertEquals(chosen, waiting.selection)
         assertEquals(options, waiting.options)
         assertEquals(request, waiting.heldBatchConfiguration())
-        assertTrue(waiting.useMount && waiting.canAttachInput && !waiting.state.isRunnable)
+        assertTrue(waiting.canAttachInput && !waiting.state.isRunnable)
         assertNull(result.installedInputForRetry(queued, queued, true, null))
         for (wrong in listOf(original.copy(version = "2.0"), original.copy(versionCode = 43L),
             original.copy(packageName = "other"), original.copy(versionCode = null))) {
@@ -302,7 +302,7 @@ class BatchPlanResolverTest {
         val saved = record("renamed__bundle_old", InstallType.SAVED, 1L, "pkg")
         val records = listOf(record("pkg", InstallType.DEFAULT, 2L), record("pkg__bundle_other", InstallType.SAVED, 3L, "pkg"))
         val failed = restoredFailure(10 to "original").copy(key = "pkg#2", sourceEntryKey = saved.currentPackageName,
-            useMount = true, signatureWorkflow = PatchProfilePayload.SignatureWorkflow(enabled = true, remembered = true))
+            signatureWorkflow = PatchProfilePayload.SignatureWorkflow(enabled = true, remembered = true))
         val retry = requireNotNull(failed.forRestoredManualRetry())
         assertEquals(saved, resolveBatchTarget(records + saved, retry.sourceEntryKey, retry.packageName).record)
         val target = resolveBatchTarget(records, retry.sourceEntryKey, retry.packageName)
@@ -310,18 +310,17 @@ class BatchPlanResolverTest {
         val request = requireNotNull(retry.heldBatchConfiguration())
         val bad = retry.copy(packageName = target.packageName, sourceEntryKey = target.record?.currentPackageName,
             message = "wrong.app", selectionPayload = null, selection = emptyMap(), pendingMorpheOptions = null)
-            .retainBatchRequest(request, retry.useMount)
+            .retainBatchRequest(request)
         assertEquals(BatchItemState.NEEDS_APK, bad.state)
         assertEquals(target, resolveBatchTarget(records, bad.sourceEntryKey, bad.packageName))
         assertEquals(request, bad.heldBatchConfiguration())
         val ready = requireNotNull(bad.heldBatchConfiguration()).withRetrySources(20 to "original").attachRetry(20)
-            .copy(key = bad.key, signatureWorkflow = bad.signatureWorkflow, useMount = bad.useMount)
+            .copy(key = bad.key, signatureWorkflow = bad.signatureWorkflow)
         assertEquals(BatchItemState.READY, ready.state)
         val entry = requireNotNull(ready.toManualRetryEntry())
         assertEquals("pkg#2", entry.key)
         assertNull(entry.sourceEntryKey)
         assertEquals(failed.signatureWorkflow, entry.signatureWorkflow)
-        assertTrue(entry.useMount)
         val failedPlan = entry.copy(sourceEntryKey = saved.currentPackageName).failedPlanItem("unavailable")
         assertEquals(target, resolveBatchTarget(records, failedPlan.sourceEntryKey, failedPlan.packageName))
         val next = requireNotNull(failedPlan.toManualRetryEntry()).requestedConfiguration()
@@ -337,7 +336,7 @@ class BatchPlanResolverTest {
         val planned = requireNotNull(failed.copy(preserveOnAttach = true).heldBatchConfiguration())
         assertEquals(manual, planned)
         val bad = retry.copy(selectionPayload = null, pendingMorpheOptions = null, selection = emptyMap())
-            .retainBatchRequest(manual, null)
+            .retainBatchRequest(manual)
         val retained = requireNotNull(bad.heldBatchConfiguration())
         assertEquals(manual, retained)
         val current = retained.withRetrySources(10 to "unrelated", 20 to "original")
@@ -394,7 +393,7 @@ class BatchPlanResolverTest {
                     patchReview = plan.review, optionBundles = scoped,
                     pendingMorpheOptions = if (plan.needsApk) chosen.pendingOptions else
                         chosen.pendingOptions?.restoreVisibleOptions(scoped)?.pendingOptions,
-                    downloadScope = request.scopeForRetry(plan.needsApk)).retainBatchRequest(chosen, null, sources)
+                    downloadScope = request.scopeForRetry(plan.needsApk)).retainBatchRequest(chosen, sources)
             }
 
         val waiting = attach(retry, null, "1", 10 to "original")
@@ -527,7 +526,7 @@ class BatchPlanResolverTest {
         return BatchPatchItem("pkg", "App", "1", null, SelectedApp.Installed("pkg", "1"), plan.selection, plan.options,
             bundles = refs, state = plan.stateForInput(refs.isNotEmpty(), false), patchReview = plan.review,
             pendingMorpheOptions = pendingOptions.takeIf { plan.needsApk }, preserveOnAttach = preserveOnAttach,
-            followsPickerDefaults = followsPickerDefaults).retainBatchRequest(this, null)
+            followsPickerDefaults = followsPickerDefaults).retainBatchRequest(this)
     }
 
     @Test
@@ -535,7 +534,7 @@ class BatchPlanResolverTest {
         val selection = mapOf(7 to setOf("Kept", "Removed"))
         val options = mapOf(7 to mapOf("Kept" to mapOf("color" to "blue"), "Removed" to mapOf("size" to "large")))
         val entry = ManualBatchPatchEntry(app.universal.patch.manager.ui.model.SelectedApp.Search("pkg", "1"),
-            selection, options, useMount = false)
+            selection, options)
         val scope = PatchBundleInfo.Global("Bundle", null, 7, PatchBundleType.REVANCED, true,
             BundleMetadata(PatchBundleType.REVANCED, listOf(mapOf("name" to "Kept"))).patches).forPackage("pkg", "1")
         val refs = listOf(BatchBundleRef(7, "Bundle", null, setOf("Kept")))

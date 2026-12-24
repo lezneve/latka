@@ -26,11 +26,6 @@ import app.universal.patch.manager.MainActivity
 import app.universal.patch.manager.R
 import app.universal.patch.manager.data.platform.Filesystem
 import app.universal.patch.manager.data.platform.patchedSelectionFile
-import app.universal.patch.manager.data.room.apps.installed.InstallType
-import app.universal.patch.manager.domain.installer.root.RootMountOperation
-import app.universal.patch.manager.domain.installer.root.RootMountRequest
-import app.universal.patch.manager.domain.installer.root.RootMountTransactionCoordinator
-import app.universal.patch.manager.domain.installer.root.requireSuccess
 import app.universal.patch.manager.domain.manager.KeystoreManager
 import app.universal.patch.manager.domain.manager.PreferencesManager
 import app.universal.patch.manager.domain.manager.SignatureMetadataInjectorManager
@@ -128,7 +123,6 @@ class PatcherWorker(
     private val fs: Filesystem by inject()
     private val signatureMetadataInjector: SignatureMetadataInjectorManager by inject()
     private val installedAppRepository: InstalledAppRepository by inject()
-    private val rootMountCoordinator: RootMountTransactionCoordinator by inject()
     private val patchBundleRepository: PatchBundleRepository by inject()
     private var activeRuntime: app.universal.patch.manager.patcher.runtime.Runtime? = null
     private var activeMorpheRuntime: app.universal.patch.manager.patcher.runtime.morphe.MorpheRuntime? = null
@@ -1524,20 +1518,6 @@ class PatcherWorker(
             output.patchedSelectionFile().delete()
             workerLogger.info("Patching session started elapsedRealtime=${startTime}ms")
             val autoSaveDownloads = prefs.autoSaveDownloaderApks.get()
-
-            if (args.input is SelectedApp.Installed) {
-                installedAppRepository.get(args.packageName)?.let {
-                    if (it.installType == InstallType.MOUNT) {
-                        rootMountCoordinator.execute(
-                            RootMountRequest(
-                                args.packageName,
-                                userId = android.os.Process.myUid() / 100_000,
-                                operation = RootMountOperation.UNMOUNT
-                            )
-                        ).requireSuccess()
-                    }
-                }
-            }
 
             suspend fun download(plugin: LoadedDownloaderPlugin, data: Parcelable) =
                 downloadedAppRepository.download(

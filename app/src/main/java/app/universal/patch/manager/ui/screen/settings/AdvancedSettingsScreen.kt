@@ -16,7 +16,6 @@ import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.InstallMobile
-import androidx.compose.material.icons.outlined.LinkOff
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.SettingsBackupRestore
 import androidx.compose.material.icons.outlined.Terminal
@@ -161,7 +160,6 @@ fun AdvancedSettingsScreen(
     val autoPatchRequiresCharging by viewModel.prefs.autoPatchRequiresCharging.getAsState()
     val autoPatchInterval by viewModel.prefs.autoPatchInterval.getAsState()
     val allowExternalBatchActions by viewModel.prefs.allowExternalBatchActions.getAsState()
-    val removeGmsCore by viewModel.prefs.removeGmsCoreForPrimaryMount.getAsState()
     val primaryToken = remember(primaryPreference) { installerManager.parseToken(primaryPreference) }
     val fallbackToken = remember(fallbackPreference) { installerManager.parseToken(fallbackPreference) }
 
@@ -183,9 +181,6 @@ fun AdvancedSettingsScreen(
         }
         val ensured = if (
             token == InstallerManager.Token.Internal ||
-            token == InstallerManager.Token.PlayStore ||
-            token == InstallerManager.Token.RootPlayStore ||
-            token == InstallerManager.Token.AutoSaved ||
             (token == InstallerManager.Token.None && includeNone) ||
             normalized.any { tokensEqual(it.token, token) }
         ) {
@@ -288,13 +283,6 @@ fun AdvancedSettingsScreen(
                     subtitle = summary(fallbackEntry),
                     icon = Icons.Outlined.SettingsBackupRestore,
                     onClick = { installerDialogTarget = InstallerDialogTarget.Fallback }
-                )
-                SettingsSwitchRow(
-                    title = stringResource(R.string.remove_gmscore_for_primary_mount),
-                    subtitle = stringResource(R.string.remove_gmscore_for_primary_mount_description),
-                    icon = Icons.Outlined.LinkOff,
-                    checked = removeGmsCore,
-                    onCheckedChange = viewModel::setRemoveGmsCoreForPrimaryMount
                 )
             }
 
@@ -429,8 +417,6 @@ private fun tokensEqual(a: InstallerManager.Token?, b: InstallerManager.Token?):
 // Code adapted from Morphe, see third-party/NOTICE for more information
 // https://github.com/MorpheApp/morphe-manager/commit/7e24461c1454b712da4df21440db6f417c94ce58
 private fun InstallerManager.Token.baseInstallerVariant(): InstallerManager.Token = when (this) {
-    InstallerManager.Token.PlayStore -> InstallerManager.Token.Internal
-    InstallerManager.Token.RootPlayStore -> InstallerManager.Token.AutoSaved
     InstallerManager.Token.ShizukuGooglePlay -> InstallerManager.Token.Shizuku
     else -> this
 }

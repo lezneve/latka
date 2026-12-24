@@ -26,7 +26,6 @@ data class PatcherSessionInfo(
     val aapt2: String? = null,
     val aapt2Fallback: Boolean? = null,
     val batteryOptimization: String? = null,
-    val environment: String? = null,
     val startedAtElapsedRealtimeMs: Long? = null,
     val elapsedMs: Long? = null
 )
@@ -59,7 +58,6 @@ fun PatcherSessionInfo.withFallback(fallback: PatcherSessionInfo): PatcherSessio
         aapt2 = aapt2 ?: fallback.aapt2,
         aapt2Fallback = aapt2Fallback ?: fallback.aapt2Fallback,
         batteryOptimization = batteryOptimization ?: fallback.batteryOptimization,
-        environment = environment ?: fallback.environment,
         startedAtElapsedRealtimeMs =
             startedAtElapsedRealtimeMs ?: fallback.startedAtElapsedRealtimeMs,
         elapsedMs = elapsedMs ?: fallback.elapsedMs
@@ -133,10 +131,7 @@ fun PatcherSessionInfo.updatedFromLog(message: String): PatcherSessionInfo {
                 ?: batteryOptimization
         )
     }
-    if (message.startsWith("Environment:")) {
-        return copy(environment = message.logValue("Environment:") ?: environment)
-    }
-    if (message.startsWith("Patching session started ")) {
+        if (message.startsWith("Patching session started ")) {
         return copy(
             startedAtElapsedRealtimeMs = PATCH_SESSION_START.find(message)
                 ?.groupValues

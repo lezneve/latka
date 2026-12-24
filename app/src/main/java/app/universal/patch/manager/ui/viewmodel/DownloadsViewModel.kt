@@ -20,15 +20,8 @@ import app.universal.patch.manager.data.room.apps.downloaded.DownloadedApp
 import app.universal.patch.manager.domain.installer.InstallCancelledException
 import app.universal.patch.manager.domain.installer.InstallResult
 import app.universal.patch.manager.domain.installer.InstallerManager
-import app.universal.patch.manager.domain.installer.RootInstaller
 import app.universal.patch.manager.domain.installer.SessionDeadException
 import app.universal.patch.manager.domain.installer.SessionInstaller
-import app.universal.patch.manager.domain.installer.root.RootExternalInstallActivityRegistry
-import app.universal.patch.manager.domain.installer.root.RootMountTransactionCoordinator
-import app.universal.patch.manager.domain.installer.root.retire
-import app.universal.patch.manager.domain.installer.root.restore
-import app.universal.patch.manager.domain.installer.root.launchExternalInstallerWithMountFinalization
-import app.universal.patch.manager.domain.installer.root.suspendRootMountForPackageInstall
 import app.universal.patch.manager.domain.installer.ShizukuInstaller
 import app.universal.patch.manager.domain.repository.DownloadedAppFiles
 import app.universal.patch.manager.domain.repository.DownloadedAppRepository
@@ -66,8 +59,6 @@ class DownloadsViewModel(
     private val downloadedAppRepository: DownloadedAppRepository,
     private val downloaderPluginRepository: DownloaderPluginRepository,
     private val installerManager: InstallerManager,
-    private val rootInstaller: RootInstaller,
-    private val rootMountCoordinator: RootMountTransactionCoordinator,
     private val shizukuInstaller: ShizukuInstaller,
     private val sessionInstaller: SessionInstaller,
     val pm: PM
@@ -274,15 +265,13 @@ class DownloadsViewModel(
                             target = InstallerManager.InstallTarget.UNPATCHED_APP,
                             sourceFile = source,
                             expectedPackage = packageName,
-                            sourceLabel = sourceLabel,
-                            allowMount = false
+                            sourceLabel = sourceLabel
                         ) ?: error(appContext.getString(R.string.installer_status_not_supported))
                     } ?: installerManager.resolvePlan(
                         target = InstallerManager.InstallTarget.UNPATCHED_APP,
                         sourceFile = source,
                         expectedPackage = packageName,
-                        sourceLabel = sourceLabel,
-                        allowMount = false
+                        sourceLabel = sourceLabel
                     )
                     pendingExternalPlan = resolved as? InstallerManager.InstallPlan.External
                     resolved
@@ -291,14 +280,8 @@ class DownloadsViewModel(
                 when (plan) {
                     is InstallerManager.InstallPlan.Internal ->
                         installInternally(source, packageName, sourceLabel, isSplitArchive)
-                    is InstallerManager.InstallPlan.Mount,
-                    is InstallerManager.InstallPlan.RootPlayStore -> error(
-                        appContext.getString(R.string.installer_status_not_supported)
-                    )
                     is InstallerManager.InstallPlan.Shizuku -> {
-                        installStockWithMountSuspended(packageName, succeeded = { true }) {
-                            shizukuInstaller.install(source, packageName, plan.installerPackageNameOverride)
-                        }
+                        shizukuInstaller.install(source, packageName, plan.installerPackageNameOverride)
                         showInstallSuccess()
                     }
                     is InstallerManager.InstallPlan.External -> {
@@ -337,40 +320,6 @@ class DownloadsViewModel(
         job.cancel(CancellationException("Downloaded app install cancelled"))
     }
 
-    private suspend fun <T> installStockWithMountSuspended(
-        packageName: String,
-        succeeded: (T) -> Boolean,
-        install: suspend () -> T
-    ): T {
-        val mount = suspendRootMountForPackageInstall(
-            rootInstaller = rootInstaller,
-            rootMountCoordinator = rootMountCoordinator,
-            packageName = packageName,
-            userId = android.os.Process.myUid() / 100_000,
-            recoveryContext = appContext
-        )
-        val recoveryRequestId = mount?.processDeathRecoveryId()
-        recoveryRequestId?.let(RootExternalInstallActivityRegistry::register)
-        try {
-            val result = try {
-                install()
-            } catch (error: Throwable) {
-                withContext(NonCancellable) {
-                    runCatching { mount?.restore() }.exceptionOrNull()?.let(error::addSuppressed)
-                }
-                throw error
-            }
-            if (mount != null) {
-                withContext(NonCancellable) {
-                    if (succeeded(result)) mount.retire() else mount.restore()
-                }
-            }
-            return result
-        } finally {
-            recoveryRequestId?.let(RootExternalInstallActivityRegistry::unregister)
-        }
-    }
-
     private suspend fun installInternally(
         apk: File,
         packageName: String,
@@ -385,9 +334,7 @@ class DownloadsViewModel(
         }
 
         val result = try {
-            installStockWithMountSuspended(packageName, succeeded = { it == InstallResult.Success }) {
-                sessionInstaller.install(apk, packageName)
-            }
+            sessionInstaller.install(apk, packageName)
         } catch (_: InstallCancelledException) {
             return
         } catch (error: SessionDeadException) {
@@ -429,7 +376,6 @@ class DownloadsViewModel(
         plan: InstallerManager.InstallPlan.External,
         successMessage: String = appContext.getString(R.string.downloaded_app_install_success)
     ) {
-        var cleanupRequired = true
         try {
             val baseline = pm.getPackageInfo(plan.expectedPackage)?.let { packageInfo ->
                 ExternalInstallBaseline(
@@ -437,60 +383,6 @@ class DownloadsViewModel(
                     lastUpdateTime = packageInfo.lastUpdateTime
                 )
             }
-            val mount = if (plan.target == InstallerManager.InstallTarget.UNPATCHED_APP ||
-                plan.token == InstallerManager.Token.PlayStore
-            ) {
-                suspendRootMountForPackageInstall(
-                    rootInstaller = rootInstaller,
-                    rootMountCoordinator = rootMountCoordinator,
-                    packageName = plan.expectedPackage,
-                    userId = android.os.Process.myUid() / 100_000,
-                    recoveryContext = appContext
-                )
-            } else {
-                null
-            }
-            if (mount != null) {
-                cleanupRequired = false
-                val installed = launchExternalInstallerWithMountFinalization(
-                    context = appContext,
-                    targetIntent = plan.intent,
-                    suspendedMount = mount,
-                    installChanged = {
-                        val current = pm.getPackageInfo(plan.expectedPackage)
-                        current != null && (
-                            baseline == null ||
-                                pm.getVersionCode(current) != baseline.versionCode ||
-                                current.lastUpdateTime != baseline.lastUpdateTime
-                            )
-                    },
-                    activityTimeoutMs = EXTERNAL_INSTALL_TIMEOUT_MS,
-                    onLaunched = {
-                        installProgressFlow.value = null
-                        appContext.toast(
-                            appContext.getString(
-                                R.string.installer_external_launched,
-                                plan.installerLabel
-                            )
-                        )
-                    },
-                    cleanupFile = plan.sharedFile,
-                    cleanup = { cleanupExternalInstall(plan) }
-                )
-                if (installed) {
-                    appContext.toast(successMessage)
-                    showPlayStoreAttributionWarning(plan)
-                } else {
-                    appContext.toast(
-                        appContext.getString(
-                            R.string.installer_external_finished_no_change,
-                            plan.installerLabel
-                        )
-                    )
-                }
-                return
-            }
-
             ContextCompat.startActivity(appContext, plan.intent, null)
             installProgressFlow.value = null
             appContext.toast(
@@ -500,7 +392,6 @@ class DownloadsViewModel(
             val installed = waitForExternalInstall(plan.expectedPackage, baseline)
             if (installed) {
                 appContext.toast(successMessage)
-                showPlayStoreAttributionWarning(plan)
             } else {
                 appContext.toast(
                     appContext.getString(
@@ -510,21 +401,8 @@ class DownloadsViewModel(
                 )
             }
         } finally {
-            if (cleanupRequired) cleanupExternalInstall(plan)
+            cleanupExternalInstall(plan)
         }
-    }
-
-    private suspend fun showPlayStoreAttributionWarning(
-        plan: InstallerManager.InstallPlan.External
-    ) {
-        val error = installerManager.tryFinalizePlayStoreAttribution(plan) ?: return
-        Log.w(TAG, "Failed to record Play Store as the installation source", error)
-        appContext.toast(
-            appContext.getString(
-                R.string.installer_play_store_attribution_failed,
-                error.simpleMessage() ?: error.javaClass.simpleName.orEmpty()
-            )
-        )
     }
 
     private suspend fun waitForExternalInstall(
@@ -626,8 +504,7 @@ class DownloadsViewModel(
                         target = InstallerManager.InstallTarget.DOWNLOADER_HELPER,
                         sourceFile = apk,
                         expectedPackage = packageInfo.packageName,
-                        sourceLabel = sourceLabel,
-                        allowMount = false
+                        sourceLabel = sourceLabel
                     )
                 }
                 val successMessage = appContext.getString(R.string.downloader_helper_source_install_success)
@@ -649,12 +526,6 @@ class DownloadsViewModel(
                     is InstallerManager.InstallPlan.External -> {
                         launchExternalInstaller(plan, successMessage)
                     }
-                    is InstallerManager.InstallPlan.RootPlayStore -> error(
-                        "Root Play Store install is not supported for APK download helper apps"
-                    )
-                    is InstallerManager.InstallPlan.Mount -> error(
-                        "Root mount is not supported for APK download helper apps"
-                    )
                 }
                 downloaderPluginRepository.reload()
             } catch (error: CancellationException) {

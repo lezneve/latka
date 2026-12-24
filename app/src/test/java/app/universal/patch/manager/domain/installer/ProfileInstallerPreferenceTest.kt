@@ -14,8 +14,6 @@ class ProfileInstallerPreferenceTest {
             .substringBefore("fun installWithToken(")
         assertTrue(params.contains("autoInstall = profile?.autoInstall == true"))
         assertTrue(patcher.contains("input.autoInstall &&"))
-        assertTrue(selected.substringAfter("private fun loadProfileConfiguration(")
-            .substringBefore("val sourcesList").contains("installerTokenMatchesPatchMode("))
     }
 
     private fun source(name: String): String = sequenceOf(

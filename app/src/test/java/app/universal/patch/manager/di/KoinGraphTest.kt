@@ -48,7 +48,7 @@ class KoinGraphTest {
                 managerModule,
                 workerModule,
                 viewModelModule,
-                rootModule, ackpineModule, databaseModule
+                ackpineModule, databaseModule
             )
         }.verify(
             extraTypes = listOf(

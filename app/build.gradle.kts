@@ -84,7 +84,7 @@ val prReleaseVersionCode = if (prTestBuild) {
     }
     code
 } else null
-val managerDatabaseVersion = 23
+val managerDatabaseVersion = 24
 val devVersionNameSuffix = if (resolvedProjectVersion.contains('-')) "" else "-$devVersionSuffix"
 val libraryVersions = extensions.getByType<VersionCatalogsExtension>().named("libs")
 fun libraryVersion(alias: String): String =
@@ -209,9 +209,6 @@ dependencies {
     implementation(libs.shizuku.provider)
 
     // LibSU
-    implementation(libs.libsu.core)
-    implementation(libs.libsu.service)
-    implementation(libs.libsu.nio)
 
     // Koin
     implementation(libs.koin.android)

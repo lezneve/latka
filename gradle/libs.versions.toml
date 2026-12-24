@@ -31,7 +31,6 @@ dev-tools-gradle-plugin = "2.3.9"
 about-libraries-gradle-plugin = "14.2.1"
 coil = "3.5.0"
 app-icon-loader = "1.5.0"
-libsu = "6.0.0"
 scrollbars = "1.0.4"
 enumutil = "1.1.1"
 compose-icons = "1.2.4"
@@ -125,9 +124,6 @@ shizuku-provider = { group = "dev.rikka.shizuku", name = "provider", version.ref
 hidden-api-bypass = { group = "org.lsposed.hiddenapibypass", name = "hiddenapibypass", version.ref = "hiddenapibypass" }
 
 # LibSU
-libsu-core = { group = "com.github.topjohnwu.libsu", name = "core", version.ref = "libsu" }
-libsu-service = { group = "com.github.topjohnwu.libsu", name = "service", version.ref = "libsu" }
-libsu-nio = { group = "com.github.topjohnwu.libsu", name = "nio", version.ref = "libsu" }
 
 # Scrollbars
 scrollbars = { group = "com.github.GIGAMOLE", name = "ComposeScrollbars", version.ref = "scrollbars" }

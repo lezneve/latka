@@ -31,7 +31,6 @@ import app.universal.patch.manager.domain.batch.BatchPatchCoordinator
 import app.universal.patch.manager.domain.batch.BatchPatchItem
 import app.universal.patch.manager.domain.batch.BatchPatchReview
 import app.universal.patch.manager.domain.batch.BatchPlanRequestKey
-import app.universal.patch.manager.domain.batch.BatchRootDowngradeRequest
 import app.universal.patch.manager.domain.batch.BatchPhase
 import app.universal.patch.manager.domain.batch.BatchQueueOrigin
 import app.universal.patch.manager.domain.batch.ManualBatchPatchQueue
@@ -216,8 +215,6 @@ class BatchPatcherViewModel(
     private var pluginActivityRequestId: String? = null
     val activePluginAction get() = pluginAction?.plugin?.id
     private val pendingActivityRequests = PendingRequestRegistry<ActivityResult>()
-    internal var rootDowngradeRequest: BatchRootDowngradeRequest? by mutableStateOf(null)
-        private set
     internal var fallbackInstallRequest: BatchFallbackInstallRequest? by mutableStateOf(null)
         private set
     private val launchActivityChannel = Channel<Intent>()
@@ -245,19 +242,6 @@ class BatchPatcherViewModel(
             coordinator.activityRequests.collect(::registerActivityRequest)
         }
         viewModelScope.launch {
-            coordinator.rootDowngradeRequests.collect { request ->
-                rootDowngradeRequest?.completion?.complete(false)
-                rootDowngradeRequest = request
-                request.completion.invokeOnCompletion {
-                    viewModelScope.launch {
-                        if (rootDowngradeRequest === request) {
-                            rootDowngradeRequest = null
-                        }
-                    }
-                }
-            }
-        }
-        viewModelScope.launch {
             coordinator.fallbackInstallRequests.collect { request ->
                 fallbackInstallRequest?.completion?.complete(false)
                 fallbackInstallRequest = request
@@ -282,51 +266,12 @@ class BatchPatcherViewModel(
         request.completion.invokeOnCompletion {
             pendingActivityRequests.remove(request.requestId, request.completion)
         }
-        val callerWillFinalize = request.callerWillFinalize
-        val callerRegistered = callerWillFinalize != null &&
-            BatchActivityProxyActivity.registerCaller(
-                request.requestId,
-                callerWillFinalize
-            )
-        if (request.rootRecoveryRequestId != null && !callerRegistered) {
-            callerWillFinalize?.complete(false)
-            pendingActivityRequests.fail(
-                request.requestId,
-                IllegalStateException("Duplicate batch activity caller")
-            )
-            return
-        }
         try {
             launchActivityChannel.send(
-                BatchActivityProxyActivity.createIntent(
-                    app,
-                    request.requestId,
-                    request.intent,
-                    request.rootRecoveryRequestId
-                )
+                BatchActivityProxyActivity.createIntent(app, request.requestId, request.intent)
             )
         } catch (error: Throwable) {
-            if (callerRegistered) {
-                BatchActivityProxyActivity.failCaller(request.requestId, error)
-            }
             pendingActivityRequests.fail(request.requestId, error)
-            return
-        }
-        if (callerRegistered) {
-            viewModelScope.launch {
-                try {
-                    val result = BatchActivityProxyActivity.awaitCallerResult(request.requestId)
-                    if (!pendingActivityRequests.complete(request.requestId, result)) {
-                        callerWillFinalize.complete(false)
-                    }
-                } catch (error: CancellationException) {
-                    callerWillFinalize.complete(false)
-                    throw error
-                } catch (error: Throwable) {
-                    callerWillFinalize.complete(false)
-                    pendingActivityRequests.fail(request.requestId, error)
-                }
-            }
         }
     }
 
@@ -772,20 +717,7 @@ class BatchPatcherViewModel(
 
     fun handleActivityLaunchFailure(intent: Intent, error: Throwable) {
         val requestId = BatchActivityProxyActivity.requestId(intent) ?: return
-        BatchActivityProxyActivity.failCaller(requestId, error)
         pendingActivityRequests.fail(requestId, error)
-    }
-
-    fun confirmRootDowngrade() {
-        val request = rootDowngradeRequest ?: return
-        rootDowngradeRequest = null
-        request.completion.complete(true)
-    }
-
-    fun dismissRootDowngrade() {
-        val request = rootDowngradeRequest ?: return
-        rootDowngradeRequest = null
-        request.completion.complete(false)
     }
 
     fun confirmFallbackInstall() {
@@ -813,16 +745,6 @@ class BatchPatcherViewModel(
     fun installWithToken(key: String, token: InstallerManager.Token) =
         coordinator.install(key, token)
     fun installAll() = coordinator.installAll()
-    suspend fun supportsRootMount(key: String): Boolean =
-        coordinator.supportsRootMountModeOverride(key)
-    fun supportsRootMountPackage(key: String): Boolean {
-        val item = state.value?.items?.firstOrNull { it.key == key }
-            ?: return false
-        return item.patchedFile
-            ?.takeIf(File::isFile)
-            ?.let(pm::getPackageInfo)
-            ?.packageName == item.packageName
-    }
     fun open(key: String) {
         state.value?.items
             ?.firstOrNull { it.key == key }
@@ -1164,7 +1086,6 @@ class BatchPatcherViewModel(
             input = queueInput,
             selection = item.selection,
             options = item.requestOptions,
-            useMount = item.useMount,
             signatureWorkflow = item.signatureWorkflow,
             sourceEntryKey = item.sourceEntryKey,
             key = item.key,
@@ -1206,8 +1127,6 @@ class BatchPatcherViewModel(
 
     override fun onCleared() {
         cancelPluginAction()
-        rootDowngradeRequest?.completion?.complete(false)
-        rootDowngradeRequest = null
         fallbackInstallRequest?.completion?.complete(false)
         fallbackInstallRequest = null
         pendingActivityRequests.cancelAll(

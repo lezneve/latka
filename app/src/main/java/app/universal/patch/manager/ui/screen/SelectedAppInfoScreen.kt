@@ -5,7 +5,6 @@ import app.universal.patch.manager.ui.theme.withClassicCorner
 import app.universal.patch.manager.ui.component.design.ListItem
 import app.universal.patch.manager.ui.component.settings.ExpressiveSettingsDivider
 import app.universal.patch.manager.ui.component.settings.ExpressiveSettingsCard
-import app.universal.patch.manager.ui.component.design.ListItemRadioButton
 import app.universal.patch.manager.ui.component.design.TextButton
 import androidx.lifecycle.repeatOnLifecycle
 import app.universal.patch.manager.util.openUrl
@@ -176,7 +175,6 @@ fun SelectedAppInfoScreen(
     var showMixedBundleDialog by rememberSaveable { mutableStateOf(false) }
     var showMixedRevancedPatcherDialog by rememberSaveable { mutableStateOf(false) }
     var showPatchSummaryDialog by rememberSaveable { mutableStateOf(false) }
-    var showPatchModeDialog by rememberSaveable { mutableStateOf(false) }
 
     vm.removedPatchesNotice?.let { notice ->
         AlertDialog(
@@ -462,8 +460,7 @@ fun SelectedAppInfoScreen(
             val (app, meta) = installed
             val required = vm.requiredVersion.first()
             if ((required == null || required == app.version) &&
-                (meta == null || meta.installType == InstallType.SAVED ||
-                    meta.installType == InstallType.MOUNT && vm.hasRoot) &&
+                (meta == null || meta.installType == InstallType.SAVED) &&
                 mirror.supportsInstalled(app.version, app.versionCode) &&
                 vm.selectedApp is SelectedApp.Search && download.state == null
             ) vm.selectedApp = app
@@ -587,7 +584,6 @@ fun SelectedAppInfoScreen(
                     effectiveVersion
                 ),
                 activeSearchJob = vm.activePluginAction,
-                hasRoot = vm.hasRoot,
                 downloadedApps = downloadedApps,
                 includeAutoOption = !mirrorEnabled && !vm.sourceSelectionRequired,
                 requiredVersion = requiredVersion,
@@ -704,8 +700,7 @@ fun SelectedAppInfoScreen(
             }
 
             PreflightNotices(
-                needsMicroG = !vm.usingMountInstall &&
-                    patches.values.any { keys -> keys.any { it.isGmsCoreSupportKey() } }
+                needsMicroG = patches.values.any { keys -> keys.any { it.isGmsCoreSupportKey() } }
             )
 
             if (!hasAnyEngine) {
@@ -747,19 +742,7 @@ fun SelectedAppInfoScreen(
             )
             FlatDivider()
 
-            if (vm.hasRoot && patchAvailabilityEnabled) {
-                FlatActionRow(
-                    title = stringResource(R.string.patch_mode_title),
-                    subtitle = stringResource(
-                        if (vm.usingMountInstall) R.string.patch_mode_mount
-                        else R.string.patch_mode_standard
-                    ),
-                    icon = Icons.Outlined.Tune,
-                    onClick = { showPatchModeDialog = true }
-                )
-                FlatDivider()
-            }
-
+            
             if (bundlesLoading || bundleRecommendationDetails.isNotEmpty()) {
                 val selectedDetail = bundleRecommendationDetails.firstOrNull { it.bundleUid == selectedBundleUid }
                 val overrideVersion = selectedBundleOverride
@@ -922,57 +905,7 @@ fun SelectedAppInfoScreen(
         )
     }
 
-    if (patchAvailabilityEnabled && showPatchModeDialog) {
-        PatchModeDialog(
-            useMount = vm.usingMountInstall,
-            onSelect = vm::selectPatchMode,
-            onDismissRequest = { showPatchModeDialog = false }
-        )
     }
-}
-
-// UI behavior adapted from Morphe, see third-party/NOTICE for more information.
-// https://github.com/MorpheApp/morphe-manager/pull/747
-@Composable
-private fun PatchModeDialog(
-    useMount: Boolean,
-    onSelect: (Boolean) -> Unit,
-    onDismissRequest: () -> Unit,
-) {
-    AlertDialogExtended(
-        onDismissRequest = onDismissRequest,
-        confirmButton = {
-            TextButton(onClick = onDismissRequest) {
-                Text(stringResource(R.string.close))
-            }
-        },
-        title = { CenteredDialogTitle(stringResource(R.string.patch_mode_dialog_title)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    stringResource(R.string.patch_mode_dialog_description),
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                listOf(
-                    false to R.string.patch_mode_standard,
-                    true to R.string.patch_mode_mount
-                ).forEach { (mount, label) ->
-                    ListItem(
-                        selected = useMount == mount,
-                        headlineContent = { Text(stringResource(label)) },
-                        leadingContent = {
-                            ListItemRadioButton(selected = useMount == mount)
-                        },
-                        onClick = {
-                            onSelect(mount)
-                            onDismissRequest()
-                        }
-                    )
-                }
-            }
-        }
-    )
-}
 
 private fun BundleRecommendationDetail.versionCodesFor(version: String): Set<Long> =
     if (recommendedVersion == version) {
@@ -1427,7 +1360,6 @@ internal fun AppSourceSelectorDialog(
     installedApp: Pair<SelectedApp.Installed, InstalledApp?>?,
     searchApp: SelectedApp.Search,
     activeSearchJob: String?,
-    hasRoot: Boolean,
     downloadedApps: List<DownloadedApp>,
     includeAutoOption: Boolean = true,
     requiredVersion: String?,
@@ -1521,12 +1453,7 @@ internal fun AppSourceSelectorDialog(
                 installedApp?.let { (app, meta) ->
                     item(key = "installed") {
                         val (usable, text) = when {
-                            meta?.installType == InstallType.MOUNT && !hasRoot -> false to stringResource(
-                                R.string.app_source_dialog_option_installed_no_root
-                            )
                             meta?.installType == InstallType.DEFAULT ||
-                                meta?.installType == InstallType.PLAY_STORE ||
-                                meta?.installType == InstallType.ROOT_PLAY_STORE ||
                                 meta?.installType == InstallType.CUSTOM ||
                                 meta?.installType == InstallType.SHIZUKU ||
                                 meta?.installType == InstallType.SHIZUKU_PLAY_STORE ->

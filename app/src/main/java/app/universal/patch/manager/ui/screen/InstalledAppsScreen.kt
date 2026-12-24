@@ -363,14 +363,7 @@ private fun ReorderableCollectionItemScope.AppsOrderRow(
                 style = MaterialTheme.typography.bodyLarge,
                 defaultText = displayPackageName
             )
-            val displayInstallType = if (
-                app.installType == InstallType.MOUNT && isPlayStoreInstallerSource
-            ) {
-                InstallType.ROOT_PLAY_STORE
-            } else {
-                app.installType
-            }
-            val installTypeLabel = stringResource(displayInstallType.stringResource)
+            val installTypeLabel = stringResource(app.installType.stringResource)
             Text(
                 text = installTypeLabel,
                 style = MaterialTheme.typography.bodySmall,

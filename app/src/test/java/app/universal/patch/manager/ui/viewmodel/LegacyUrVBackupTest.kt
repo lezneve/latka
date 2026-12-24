@@ -18,6 +18,9 @@ class LegacyUrVBackupTest {
 
     private val retiredSettings = setOf(
         "morpheBytecodeMode",
+        "removeGmsCoreForPrimaryMount",
+        "rootMountToolsCollapsed",
+        "rootMountDiagnosticsExportLastDirectory",
         "customBackgroundImageUri",
         "customBackgroundImageOpacity",
         "showToolsTab",
@@ -44,6 +47,11 @@ class LegacyUrVBackupTest {
         "compactPatcherResourceGraphs",
         "showPatcherResourceGraphExtraInfo",
         "showCompactPatcherResourceGraphExtraInfo",
+        "showLsposedTab",
+        "dashboardLsposedFabCollapsed",
+        "lsposedModuleActionOrder",
+        "lsposedModuleHiddenActions",
+        "lsposedModuleInputLastDirectory",
         "announcementSystemEnabled",
         "selectedAnnouncementTags",
         "announcementPushNotifications",

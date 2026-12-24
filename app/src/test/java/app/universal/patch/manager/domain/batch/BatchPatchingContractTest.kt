@@ -215,7 +215,6 @@ class BatchPatchingContractTest {
         val reordered = BatchRunState(listOf(done, waiting), BatchPhase.PREFLIGHT, BatchInstallPolicy.SAVE_ONLY)
         assertEquals(listOf(done, ready), reordered.withResolvedAttachment(waiting, ready)?.items)
         assertEquals(null, reordered.copy(phase = BatchPhase.RUNNING).withResolvedAttachment(waiting, ready))
-        assertEquals(null, reordered.copy(items = listOf(done, waiting.copy(useMount = true))).withResolvedAttachment(waiting, ready))
         assertEquals(null, reordered.withResolvedAttachment(done, done.copy(state = BatchItemState.READY)))
         assertFalse(done.canEditPatches)
         assertFalse(waiting.canEditPatches)
@@ -310,7 +309,6 @@ class BatchPatchingContractTest {
             sourceEntryKey = "saved-variant",
             selection = mapOf(4 to setOf("Legacy")),
             options = mapOf(4 to mapOf("Legacy" to mapOf("icon" to "/managed/icon.png"))),
-            useMount = true,
             signatureWorkflow = PatchProfilePayload.SignatureWorkflow(enabled = true, remembered = true),
             downloadScope = DownloadPatchScope(editedBuilds = mapOf(4 to setOf("tv")), allowUniversal = false)
         )
@@ -323,7 +321,7 @@ class BatchPatchingContractTest {
             .withBatchPreflightOptions(failed)
         val row = resultItem(failed.packageName, null).copy(
             key = failed.key, state = failed.state.name, selectionPayload = payload,
-            preserveOnAttach = failed.preserveOnAttach, useMount = failed.useMount,
+            preserveOnAttach = failed.preserveOnAttach,
             sourceEntryKey = failed.sourceEntryKey, downloadScope = failed.downloadScope
         )
         val snapshot = BatchResultSnapshot(
@@ -370,7 +368,7 @@ class BatchPatchingContractTest {
             options = mapOf("Legacy" to mapOf("color" to SerializedValue.fromValue("blue"))),
         )))
         val old = batchItem("example.app", state = BatchItemState.CANCELLED).copy(
-            key = "example.app#2", sourceEntryKey = "saved-variant", useMount = true,
+            key = "example.app#2", sourceEntryKey = "saved-variant",
             selection = restoreBatchSelection(payload), selectionPayload = payload,
         )
         val retry = requireNotNull(old.forRestoredManualRetry())
@@ -380,7 +378,7 @@ class BatchPatchingContractTest {
         assertEquals(old.sourceEntryKey, retry.sourceEntryKey)
         assertEquals(old.selection, retry.selection)
         assertEquals(payload, retry.pendingMorpheOptions)
-        assertTrue(retry.preserveOnAttach && retry.useMount)
+        assertTrue(retry.preserveOnAttach)
         assertEquals(null, old.copy(selectionPayload = null).forRestoredManualRetry())
     }
 

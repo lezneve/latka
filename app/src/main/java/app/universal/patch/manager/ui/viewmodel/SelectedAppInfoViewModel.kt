@@ -34,10 +34,8 @@ import app.universal.patch.manager.data.room.apps.downloaded.DownloadedApp
 import app.universal.patch.manager.data.room.apps.installed.InstallType
 import app.universal.patch.manager.data.room.apps.installed.InstalledApp
 import app.universal.patch.manager.data.room.profile.PatchProfilePayload
-import app.universal.patch.manager.domain.installer.RootInstaller
 import app.universal.patch.manager.domain.installer.InstallerManager
 import app.universal.patch.manager.domain.installer.copyInstallPayloadTo
-import app.universal.patch.manager.domain.installer.installerTokenMatchesPatchMode
 import app.universal.patch.manager.domain.manager.PreferencesManager
 import app.universal.patch.manager.domain.repository.DownloadedAppRepository
 import app.universal.patch.manager.domain.repository.DownloaderPluginRepository
@@ -66,8 +64,6 @@ import app.universal.patch.manager.patcher.patch.PatchInstallerType
 import app.universal.patch.manager.patcher.patch.applyAvailability
 import app.universal.patch.manager.patcher.patch.forEditedBuilds
 import app.universal.patch.manager.patcher.patch.needsMatchingMorpheBuild
-import app.universal.patch.manager.patcher.patch.installerTypeFor
-import app.universal.patch.manager.patcher.patch.removeGmsCoreSupport
 import app.universal.patch.manager.patcher.split.SplitArchiveDisplayResolver
 import app.universal.patch.manager.patcher.split.SplitApkPreparer
 import app.universal.patch.manager.network.downloader.ApkDownloadHelperContract
@@ -141,7 +137,6 @@ class SelectedAppInfoViewModel(
     private val downloadedAppRepository: DownloadedAppRepository = get()
     private val patchProfileRepository: PatchProfileRepository = get()
     private val installedAppRepository: InstalledAppRepository = get()
-    private val rootInstaller: RootInstaller = get()
     private val installerManager: InstallerManager = get()
     private val json: Json = get()
     private val pm: PM = get()
@@ -149,8 +144,6 @@ class SelectedAppInfoViewModel(
     private val savedStateHandle: SavedStateHandle = get()
     val prefs: PreferencesManager = get()
     private val patchAvailabilityEnabled = prefs.patchAvailabilityEnabled.getBlocking()
-    private val removeGmsCoreForPrimaryMountEnabled =
-        prefs.removeGmsCoreForPrimaryMount.getBlocking()
     private var selectionLoadJob: Job? = null
     private var profileLoadJob: Job? = null
     private var savedConfigurationLoadJob: Job? = null
@@ -227,16 +220,15 @@ class SelectedAppInfoViewModel(
     val preferredBundleTargetsAllVersionsFlow = preferredBundleAllVersionsFlow
     private val selectedPatchNamesByBundleFlow = combine(
         bundleInfoFlow,
-        snapshotFlow { Triple(selectionState, usingMountInstall, editedBuilds) },
+        snapshotFlow { selectionState to editedBuilds },
         prefs.disablePatchVersionCompatCheck.flow
     ) { bundles, selection, allowIncompatible ->
-        val (state, useMount, builds) = selection
+        val (state, builds) = selection
         state.forCurrentBuild(bundles, builds).patches(
             bundles,
             allowIncompatible,
-            installerTypeFor(useMount),
-            patchAvailabilityEnabled,
-            shouldRemoveGmsCore(useMount)
+            PatchInstallerType.STANDARD,
+            patchAvailabilityEnabled
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
     val selectionRecommendedVersionFlow = combine(
@@ -335,24 +327,12 @@ class SelectedAppInfoViewModel(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val hasRoot = rootInstaller.hasRootAccess()
-    var usingMountInstall by savedStateHandle.saveable {
-        val configuredMount = installerManager.baseInstallerToken(installerManager.getPrimaryToken()) ==
-                InstallerManager.Token.AutoSaved
-        mutableStateOf(hasRoot && (input.useMount ?: configuredMount))
-    }
-        private set
-
     init {
-        if (!hasRoot) usingMountInstall = false
         // Code adapted from Morphe, see third-party/NOTICE for more information.
         // https://github.com/MorpheApp/morphe-manager/pull/1212
         PatcherJvm.get(app).startAhead()
     }
 
-    fun selectPatchMode(useMount: Boolean) {
-        usingMountInstall = useMount && hasRoot
-    }
     var installedAppData: Pair<SelectedApp.Installed, InstalledApp?>? by mutableStateOf(null)
         private set
     val downloadedApps =
@@ -669,17 +649,7 @@ class SelectedAppInfoViewModel(
                 markProfileAutoLaunchConsumed()
                 return@launch
             }
-            profile.installerToken?.let { storedToken ->
-                withContext(Dispatchers.Main) {
-                    selectPatchMode(
-                        installerTokenMatchesPatchMode(
-                            installerManager.parseToken(storedToken),
-                            useMount = true
-                        )
-                    )
-                }
-            }
-
+            
             val sourcesList = bundleRepository.sources.first()
             val bundleInfoSnapshot = bundleRepository.bundleInfoFlow.first()
             val signatureMap = bundleInfoSnapshot.toSignatureMap()
@@ -868,9 +838,8 @@ class SelectedAppInfoViewModel(
                 .patches(
                     bundles,
                     allowIncompatible,
-                    installerTypeFor(usingMountInstall),
-                    patchAvailabilityEnabled,
-                    shouldRemoveGmsCore(usingMountInstall)
+                    PatchInstallerType.STANDARD,
+                    patchAvailabilityEnabled
                 )
                 .values
                 .any { it.isNotEmpty() }
@@ -1378,11 +1347,7 @@ class SelectedAppInfoViewModel(
             installedAppRepository.get(packageName)
         }
         when {
-            installedRecord?.installType == InstallType.MOUNT && !hasRoot ->
-                error(app.getString(R.string.app_source_dialog_option_installed_no_root))
             installedRecord?.installType == InstallType.DEFAULT ||
-                installedRecord?.installType == InstallType.PLAY_STORE ||
-                installedRecord?.installType == InstallType.ROOT_PLAY_STORE ||
                 installedRecord?.installType == InstallType.CUSTOM ||
                 installedRecord?.installType == InstallType.SHIZUKU ||
                 installedRecord?.installType == InstallType.SHIZUKU_PLAY_STORE ->
@@ -1820,12 +1785,7 @@ class SelectedAppInfoViewModel(
         val profile = profileId?.let { patchProfileRepository.getProfile(it) }
         val globalSignatureWorkflow = prefs.injectSignatureMetadataAfterPatching.get()
         val (target, bundles, allowIncompatible) = awaitPatchConfiguration()
-        val profileInstallerToken = profile?.installerToken?.takeIf { storedToken ->
-            installerTokenMatchesPatchMode(
-                    installerManager.parseToken(storedToken),
-                    usingMountInstall
-                )
-        }
+        val profileInstallerToken = profile?.installerToken
         val rememberedWorkflow = inputSelectionPayload?.signatureWorkflow?.takeIf { it.remembered }
         val injectSignature = rememberedWorkflow?.enabled
             ?: profile?.payload?.signatureWorkflow?.enabled
@@ -1856,7 +1816,6 @@ class SelectedAppInfoViewModel(
             rememberSignatureWorkflow = rememberedWorkflow != null ||
                 (globalSignatureWorkflow && injectSignature),
             sourceEntryKey = sourceEntryKey,
-            useMount = usingMountInstall,
         )
     }
 
@@ -1869,9 +1828,8 @@ class SelectedAppInfoViewModel(
         return state.patches(
             bundles,
             allowIncompatible,
-            installerTypeFor(usingMountInstall),
-            patchAvailabilityEnabled,
-            shouldRemoveGmsCore(usingMountInstall)
+            PatchInstallerType.STANDARD,
+            patchAvailabilityEnabled
         )
     }
 
@@ -1882,16 +1840,9 @@ class SelectedAppInfoViewModel(
         (selectionState.forCurrentBuild(bundles, editedBuilds) as? SelectionState.Customized)?.patches(
             bundles,
             allowIncompatible,
-            installerTypeFor(usingMountInstall),
-            patchAvailabilityEnabled,
-            shouldRemoveGmsCore(usingMountInstall)
+            PatchInstallerType.STANDARD,
+            patchAvailabilityEnabled
         )
-
-    private fun shouldRemoveGmsCore(useMount: Boolean): Boolean =
-        useMount && removeGmsCoreForPrimaryMountEnabled &&
-            installerManager.baseInstallerToken(installerManager.getPrimaryToken()) ==
-                InstallerManager.Token.AutoSaved
-
 
     fun updateConfiguration(
         selection: PatchSelection?,
@@ -2322,7 +2273,6 @@ internal sealed interface SelectionState : Parcelable {
         allowIncompatible: Boolean,
         installerType: PatchInstallerType,
         availabilityEnabled: Boolean,
-        removeGmsCore: Boolean,
     ): PatchSelection
 
     @Parcelize
@@ -2339,7 +2289,6 @@ internal sealed interface SelectionState : Parcelable {
             allowIncompatible: Boolean,
             installerType: PatchInstallerType,
             availabilityEnabled: Boolean,
-            removeGmsCore: Boolean,
         ): PatchSelection {
             val resolved = bundles.mapNotNull { bundle ->
                 val saved = patchSelection[bundle.uid] ?: if (bundle.uid == recommendationBundleUid) {
@@ -2360,7 +2309,6 @@ internal sealed interface SelectionState : Parcelable {
                 },
                 availabilityEnabled
             )
-            .removeGmsCoreSupport(removeGmsCore)
         }
     }
 
@@ -2371,10 +2319,9 @@ internal sealed interface SelectionState : Parcelable {
             allowIncompatible: Boolean,
             installerType: PatchInstallerType,
             availabilityEnabled: Boolean,
-            removeGmsCore: Boolean,
         ) = bundles.toPatchSelection(allowIncompatible) { _, patch ->
             patch.defaultSelected(installerType, availabilityEnabled)
-        }.removeGmsCoreSupport(removeGmsCore)
+        }
     }
 }
 

@@ -22,12 +22,10 @@ import app.universal.patch.manager.data.room.plugins.TrustedDownloaderPlugin
 import app.universal.patch.manager.data.room.plugins.TrustedDownloaderPluginDao
 import app.universal.patch.manager.data.room.profile.PatchProfileDao
 import app.universal.patch.manager.data.room.profile.PatchProfileEntity
-import app.universal.patch.manager.data.room.lsposed.LsposedModule
-import app.universal.patch.manager.data.room.lsposed.LsposedModuleDao
 import kotlin.random.Random
 
 @Database(
-    entities = [PatchBundleEntity::class, PatchSelection::class, SelectedPatch::class, SeenPatch::class, DownloadedApp::class, InstalledApp::class, AppliedPatch::class, OptionGroup::class, Option::class, TrustedDownloaderPlugin::class, PatchProfileEntity::class, LsposedModule::class],
+    entities = [PatchBundleEntity::class, PatchSelection::class, SelectedPatch::class, SeenPatch::class, DownloadedApp::class, InstalledApp::class, AppliedPatch::class, OptionGroup::class, Option::class, TrustedDownloaderPlugin::class, PatchProfileEntity::class],
     version = BuildConfig.DATABASE_VERSION
 )
 @TypeConverters(Converters::class)
@@ -39,7 +37,6 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun optionDao(): OptionDao
     abstract fun trustedDownloaderPluginDao(): TrustedDownloaderPluginDao
     abstract fun patchProfileDao(): PatchProfileDao
-    abstract fun lsposedModuleDao(): LsposedModuleDao
 
     companion object {
         fun generateUid() = Random.Default.nextInt()

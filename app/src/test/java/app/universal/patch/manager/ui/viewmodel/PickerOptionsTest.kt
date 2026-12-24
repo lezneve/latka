@@ -163,7 +163,7 @@ class PickerOptionsTest {
         assertEquals(desired, active.resolveForPreflight(tv).available)
         assertEquals(rows, edited.resolve(rows, phone) { error("Not a reset") })
         assertEquals(false, rows.resolveForPreflight(tv).canProceed)
-        val queued = ManualBatchPatchEntry(SelectedApp.Search("test.app", "1"), rows, emptyMap(), false,
+        val queued = ManualBatchPatchEntry(SelectedApp.Search("test.app", "1"), rows, emptyMap(),
             downloadScope = edited)
         assertEquals(rows, queued.requestedConfiguration().selectionForInput { error("No APK yet") })
         assertEquals(desired, queued.requestedConfiguration().selectionForInput(tv) { error("Not a reset") })

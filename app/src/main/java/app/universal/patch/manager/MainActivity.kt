@@ -82,7 +82,6 @@ import app.universal.patch.manager.ui.screen.settings.AdvancedSettingsScreen
 import app.universal.patch.manager.ui.screen.settings.ContributorSettingsScreen
 import app.universal.patch.manager.ui.screen.settings.DownloadsSettingsScreen
 import app.universal.patch.manager.ui.screen.settings.ImportExportSettingsScreen
-import app.universal.patch.manager.ui.screen.settings.LsposedSettingsScreen
 import app.universal.patch.manager.ui.screen.settings.PatcherRuntimePluginsSettingsScreen
 import app.universal.patch.manager.ui.theme.LocalExpressiveDesign
 import app.universal.patch.manager.ui.theme.Theme
@@ -232,7 +231,6 @@ private fun ReVancedManager(
                         pendingMorpheOptions = params.pendingMorpheOptionJson?.let {
                             kotlinx.serialization.json.Json.decodeFromString(PatchProfilePayload.serializer(), it)
                         },
-                        useMount = params.useMount,
                         signatureWorkflow = PatchProfilePayload.SignatureWorkflow(
                             enabled = params.injectSignatureMetadata,
                             remembered = params.rememberSignatureWorkflow
@@ -286,16 +284,6 @@ private fun ReVancedManager(
     EventEffect(vm.downloaderUpdateDeepLinkFlow) {
         navController.navigate(Settings.Downloads) { launchSingleTop = true }
     }
-    EventEffect(vm.rootMountDeepLinkFlow) { packageName ->
-        val current = navController.currentBackStackEntry
-        if (current?.destination?.hasRoute<InstalledApplicationInfo>() == true &&
-            current.toRoute<InstalledApplicationInfo>().packageName == packageName
-        ) {
-            return@EventEffect
-        }
-        navController.navigate(InstalledApplicationInfo(packageName))
-    }
-
     EventEffect(vm.runtimeUpdateDeepLinkFlow) {
         navController.navigate(Settings.PatcherRuntimes) { launchSingleTop = true }
     }
@@ -679,7 +667,6 @@ private fun ReVancedManager(
                                 preferredBundleUid = selection.keys.firstOrNull(),
                                 preferredBundleOverride = null,
                                 preferredBundleTargetsAllVersions = false,
-                                useMount = params.useMount,
                             )
                         ) {
                             popUpTo<SelectedApplicationInfo.Main> { inclusive = false }
@@ -786,7 +773,6 @@ private fun ReVancedManager(
                                 preferredBundleUid = viewModel.selectedBundleUidFlow.value,
                                 preferredBundleOverride = viewModel.selectedBundleVersionOverrideFlow.value,
                                 preferredBundleTargetsAllVersions = viewModel.preferredBundleTargetsAllVersionsFlow.value,
-                                useMount = viewModel.usingMountInstall,
                             )
                         )
                     },
@@ -819,7 +805,6 @@ private fun ReVancedManager(
                                 preferredBundleUid = viewModel.selectedBundleUidFlow.value,
                                 preferredBundleOverride = viewModel.selectedBundleVersionOverrideFlow.value,
                                 preferredBundleTargetsAllVersions = viewModel.preferredBundleTargetsAllVersionsFlow.value,
-                                useMount = viewModel.usingMountInstall,
                             )
                         )
                     },
@@ -927,9 +912,6 @@ private fun ReVancedManager(
                 ContributorSettingsScreen(onBackClick = navController::popBackStack)
             }
 
-            composable<Settings.Lsposed> {
-                LsposedSettingsScreen(onBackClick = navController::popBackStack)
-            }
 
 
         }

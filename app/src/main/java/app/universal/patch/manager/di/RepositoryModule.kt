@@ -2,7 +2,6 @@ package app.universal.patch.manager.di
 
 import app.universal.patch.manager.data.platform.Filesystem
 import app.universal.patch.manager.data.platform.NetworkInfo
-import app.universal.patch.manager.domain.lsposed.LsposedRepository
 import app.universal.patch.manager.domain.batch.BatchApkDownloader
 import app.universal.patch.manager.domain.batch.BatchExecutionGate
 import app.universal.patch.manager.domain.batch.BatchPatchCoordinator
@@ -75,5 +74,4 @@ val repositoryModule = module {
     singleOf(::BatchExecutionGate)
     factoryOf(::BatchApkDownloader)
     factoryOf(::BatchPatchCoordinator)
-    singleOf(::LsposedRepository)
 }

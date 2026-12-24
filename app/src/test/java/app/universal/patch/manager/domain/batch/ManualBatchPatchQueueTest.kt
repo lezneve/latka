@@ -142,7 +142,7 @@ class ManualBatchPatchQueueTest {
             }, ::collectStringValues, PendingPatchOptionInputOwnership())
             val submission = launch(start = CoroutineStart.UNDISPATCHED) {
                 queue.upsert(SelectedApp.Local(APP, "1", source, temporary = true),
-                    mapOf(1 to setOf("Patch")), emptyMap(), false)
+                    mapOf(1 to setOf("Patch")), emptyMap())
             }
             check(entered.await(10, TimeUnit.SECONDS))
             submission.cancel()
@@ -161,10 +161,10 @@ class ManualBatchPatchQueueTest {
             val queue = ManualBatchPatchQueue({ root.resolve("queue") }, ::collectStringValues, PendingPatchOptionInputOwnership())
             val input = SelectedApp.Local(APP, "1", source, temporary = true)
             val selection = mapOf(1 to setOf("Patch"))
-            queue.upsert(input, selection, emptyMap(), false)
+            queue.upsert(input, selection, emptyMap())
             val original = queue.snapshot().single()
             assertTrue(source.delete())
-            val error = runCatching { queue.upsert(input, selection, emptyMap(), false) }.exceptionOrNull()
+            val error = runCatching { queue.upsert(input, selection, emptyMap()) }.exceptionOrNull()
             assertEquals(original, queue.snapshot().single())
             assertEquals("original", assertIs<SelectedApp.Local>(original.input).file.readText())
             assertIs<java.io.IOException>(error)
@@ -177,9 +177,9 @@ class ManualBatchPatchQueueTest {
         try {
             val source = root.resolve("original.apk").apply { writeText("original") }
             val queue = ManualBatchPatchQueue({ root.resolve("queue") }, ::collectStringValues, PendingPatchOptionInputOwnership())
-            queue.upsert(SelectedApp.Local(APP, "1", source, temporary = true), mapOf(1 to setOf("a")), emptyMap(), false)
+            queue.upsert(SelectedApp.Local(APP, "1", source, temporary = true), mapOf(1 to setOf("a")), emptyMap())
             val first = queue.snapshot().single()
-            queue.upsert(first.input, mapOf(2 to setOf("b")), emptyMap(), false)
+            queue.upsert(first.input, mapOf(2 to setOf("b")), emptyMap())
             queue.remove(first.key)
             val last = queue.snapshot().single()
             val shared = assertIs<SelectedApp.Local>(last.input).file
@@ -194,7 +194,7 @@ class ManualBatchPatchQueueTest {
         val queue = ManualBatchPatchQueue({ File(".") }, ::collectStringValues, PendingPatchOptionInputOwnership())
         val input = SelectedApp.Search(APP, "1")
         val both = mapOf(1 to setOf("Phone", "TV"))
-        queue.upsert(input, both, emptyMap(), false)
+        queue.upsert(input, both, emptyMap())
         fun sync(row: BatchPatchItem): BatchConfiguration {
             queue.updateConfiguration(APP, row.selection, row.requestOptions, row.preserveOnAttach,
                 row.pendingMorpheOptions, row.downloadScope)
@@ -224,14 +224,14 @@ class ManualBatchPatchQueueTest {
         val onlyB = mapOf(1 to setOf("B"))
         val path = "/managed/a.png"
         val draft = mapOf(1 to mapOf("A" to mapOf("path" to path)))
-        queue.upsert(input, both, emptyMap(), false)
+        queue.upsert(input, both, emptyMap())
         val saved = item(APP).copy(input = input, selection = both).withPickerConfiguration(onlyB, draft)
         fun sync(row: BatchPatchItem) = queue.updateConfiguration(APP, row.selection, row.requestOptions,
             row.preserveOnAttach, row.pendingMorpheOptions, row.downloadScope)
         sync(saved)
         assertEquals(setOf(path), active)
         assertTrue(saved.options.isEmpty())
-        queue.upsert(SelectedApp.Installed(APP, "2"), saved.selection, saved.requestOptions, false, key = APP)
+        queue.upsert(SelectedApp.Installed(APP, "2"), saved.selection, saved.requestOptions, key = APP)
         assertEquals(setOf(path), active)
         assertEquals(draft, queue.snapshot().single().requestedConfiguration().options)
         sync(saved.withPickerConfiguration(onlyB, emptyMap()))
@@ -248,7 +248,7 @@ class ManualBatchPatchQueueTest {
             options = mapOf("Theme" to mapOf("icons" to Option.SerializedValue.fromValue(listOf(path)))),
             displayName = "not-an-option")))
         val selection = mapOf(1 to setOf("Theme"))
-        queue.upsert(SelectedApp.Installed(APP, "1"), selection, emptyMap(), false, pendingMorpheOptions = deferred)
+        queue.upsert(SelectedApp.Installed(APP, "1"), selection, emptyMap(), pendingMorpheOptions = deferred)
         assertEquals(setOf(path), owned, "Pending variant file lost its queue ownership")
         queue.updateConfiguration(APP, selection, mapOf(1 to mapOf("Theme" to mapOf("icons" to listOf(path)))), true, null)
         assertEquals(setOf(path), owned)
@@ -278,7 +278,6 @@ class ManualBatchPatchQueueTest {
         ),
         selection = mapOf(bundle to setOf("Patch")),
         options = emptyMap(),
-        useMount = false,
         key = key
     )
 

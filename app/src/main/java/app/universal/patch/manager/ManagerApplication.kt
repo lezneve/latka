@@ -20,11 +20,6 @@ import app.universal.patch.manager.domain.batch.batchOriginalPackageName
 import app.universal.patch.manager.domain.manager.PreferencesManager
 import app.universal.patch.manager.domain.manager.normalizeLegacyManagerApi
 import app.universal.patch.manager.domain.installer.InstallerFileProvider
-import app.universal.patch.manager.domain.installer.RootInstaller
-import app.universal.patch.manager.domain.installer.root.RootMountFeedback
-import app.universal.patch.manager.domain.installer.root.RootMountResult
-import app.universal.patch.manager.domain.installer.root.RootMountTransactionCoordinator
-import app.universal.patch.manager.domain.installer.root.recoverAbandonedRootExternalInstalls
 import app.universal.patch.manager.domain.manager.SearchForUpdatesBackgroundInterval
 import app.universal.patch.manager.domain.repository.DownloaderPluginRepository
 import app.universal.patch.manager.domain.repository.InstalledAppRepository
@@ -41,8 +36,6 @@ import app.universal.patch.manager.patcher.morphe.MorpheRuntimeBridge
 import app.universal.patch.manager.patcher.revanced.Revanced21RuntimeBridge
 import app.universal.patch.manager.patcher.revanced.Revanced22RuntimeBridge
 import app.universal.patch.manager.patcher.runtime.PatcherRuntimePluginRegistry
-import app.universal.patch.manager.worker.RootMountReconcileWorker
-import app.universal.patch.manager.worker.RootMountReconciliationScheduler
 import app.universal.patch.manager.network.service.HttpService
 import app.universal.patch.manager.util.AppForeground
 import app.universal.patch.manager.util.DownloadProgressNotifier
@@ -66,8 +59,6 @@ import okio.Path.Companion.toOkioPath
 import coil3.gif.AnimatedImageDecoder
 import coil3.gif.GifDecoder
 import coil3.svg.SvgDecoder
-import com.topjohnwu.superuser.Shell
-import com.topjohnwu.superuser.internal.BuilderImpl
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.collect
@@ -95,7 +86,6 @@ class ManagerApplication : Application() {
 
 
     private val scope = MainScope()
-    private var rootExternalInstallRecoveryJob: Job? = null
     private val prefs: PreferencesManager by inject()
     private val patchBundleRepository: PatchBundleRepository by inject()
     private val patchProfileRepository: PatchProfileRepository by inject()
@@ -106,8 +96,6 @@ class ManagerApplication : Application() {
     private val fs: Filesystem by inject()
     private val httpService: HttpService by inject()
     private val downloadProgressNotifier: DownloadProgressNotifier by inject()
-    private val rootInstaller: RootInstaller by inject()
-    private val rootMountCoordinator: RootMountTransactionCoordinator by inject()
     private val installedAppRepository: InstalledAppRepository by inject()
     private val repatchSourceCleanup: RepatchSourceCleanup by inject()
     private val pm: PM by inject()
@@ -133,7 +121,6 @@ class ManagerApplication : Application() {
                 workerModule,
                 viewModelModule,
                 databaseModule,
-                rootModule,
                 ackpineModule
             )
         }
@@ -219,10 +206,6 @@ class ManagerApplication : Application() {
                 .build()
         }
 
-        val shellBuilder = BuilderImpl.create().setFlags(Shell.FLAG_MOUNT_MASTER)
-        Shell.setDefaultBuilder(shellBuilder)
-        RootMountReconciliationScheduler.syncReceiverEnabledState(this)
-
         bundleUpdateWebSocketCoordinator.start()
         observeLauncherShortcuts()
         scope.launch(Dispatchers.IO) {
@@ -280,22 +263,6 @@ class ManagerApplication : Application() {
             if (migratedApi != currentApi) {
                 prefs.api.update(migratedApi)
             }
-            scope.launch(Dispatchers.IO) {
-                val reconciliationExpected = RootMountReconciliationScheduler.isEnabled(this@ManagerApplication)
-                val rootAlreadyAvailable = rootInstaller.peekRootAccess() == true
-                if ((reconciliationExpected || rootAlreadyAvailable) &&
-                    runCatching { rootInstaller.hasRootAccess() }.getOrDefault(false)
-                ) {
-                    val userId = android.os.Process.myUid() / 100_000
-                    runCatching { rootMountCoordinator.recoverIncompleteTransactions(userId) }
-                        .onFailure { Log.e(tag, "Failed to scan incomplete root mount transactions", it) }
-                        .onSuccess(::notifyRootMountResults)
-                    runCatching {
-                        rootMountCoordinator.reconcileCommittedTransactions(userId)
-                    }.onFailure { Log.e(tag, "Failed to reconcile committed root mounts", it) }
-                        .onSuccess(::notifyRootMountResults)
-                }
-            }
             scope.launch(Dispatchers.Default) {
                 runCatching {
                     with(downloaderPluginRepository) {
@@ -343,11 +310,7 @@ class ManagerApplication : Application() {
             override fun onActivityStarted(activity: Activity) {}
             override fun onActivityResumed(activity: Activity) {
                 AppForeground.onResumed()
-                RootMountFeedback.showPending(this@ManagerApplication)
                 bundleUpdateWebSocketCoordinator.onAppForegroundChanged(true)
-                if (activity is MainActivity) {
-                    scheduleAbandonedRootExternalInstallRecovery()
-                }
                 scope.launch(Dispatchers.Default) {
                     runCatching {
                         runtimeScan.await()
@@ -389,26 +352,6 @@ class ManagerApplication : Application() {
                 }
             }
         })
-    }
-
-    private fun scheduleAbandonedRootExternalInstallRecovery() {
-        if (rootExternalInstallRecoveryJob?.isActive == true) return
-        rootExternalInstallRecoveryJob = scope.launch(Dispatchers.IO) {
-            while (true) {
-                val retryAfterMs = runCatching {
-                    recoverAbandonedRootExternalInstalls(
-                        this@ManagerApplication,
-                        rootInstaller,
-                        rootMountCoordinator,
-                        pm
-                    )
-                }.getOrElse { error ->
-                    Log.e(tag, "Failed to recover an abandoned root installer", error)
-                    return@launch
-                } ?: return@launch
-                delay(retryAfterMs.coerceAtLeast(1L))
-            }
-        }
     }
 
     override fun getBaseContext(): Context? {
@@ -603,53 +546,6 @@ class ManagerApplication : Application() {
         if (PatcherWorker.backgroundExecutionAllowed) return
         workerRepository.cancelUniqueWork(PatcherWorker.UNIQUE_WORK_NAME)
         PatcherWorker.clearNotification(this)
-    }
-
-    private fun notifyRootMountResults(results: Map<String, RootMountResult>) {
-        results.forEach { (packageName, result) ->
-            RootMountFeedback.automaticResult(this, packageName, result)
-            when (result) {
-                is RootMountResult.Success -> RootMountReconcileWorker.clearAttentionNotification(
-                    this,
-                    packageName
-                )
-                is RootMountResult.RecoveredToPreviousMount -> RootMountReconcileWorker.notifyAttentionRequired(
-                    this,
-                    packageName,
-                    getString(R.string.root_mount_recovered_title),
-                    getString(
-                        R.string.root_mount_recovered_previous_message,
-                        result.diagnosticId
-                    )
-                )
-                is RootMountResult.RecoveredToStock -> RootMountReconcileWorker.notifyAttentionRequired(
-                    this,
-                    packageName,
-                    getString(R.string.root_mount_recovered_title),
-                    getString(
-                        R.string.root_mount_recovered_stock_message,
-                        result.diagnosticId
-                    )
-                )
-                is RootMountResult.RequiresRepatch -> RootMountReconcileWorker.notifyAttentionRequired(
-                    this,
-                    packageName,
-                    getString(R.string.root_mount_repatch_title),
-                    result.reason
-                )
-                is RootMountResult.Failure -> RootMountReconcileWorker.notifyAttentionRequired(
-                    this,
-                    packageName,
-                    getString(R.string.root_mount_repair_notification_title),
-                    getString(
-                        R.string.root_mount_repair_notification_message,
-                        result.message,
-                        result.diagnosticId
-                    )
-                )
-                else -> Unit
-            }
-        }
     }
 
 }

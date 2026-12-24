@@ -21,7 +21,6 @@ import androidx.compose.material.icons.outlined.BatterySaver
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.Contrast
-import androidx.compose.material.icons.outlined.DeviceHub
 import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Gavel
@@ -31,7 +30,6 @@ import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.outlined.WarningAmber
@@ -57,7 +55,6 @@ import app.universal.patch.manager.R
 import app.universal.patch.manager.domain.storage.CacheCleanupGuard
 import app.universal.patch.manager.domain.storage.clearManagerCache
 import app.universal.patch.manager.domain.installer.InstallerManager
-import app.universal.patch.manager.domain.installer.RootInstaller
 import app.universal.patch.manager.domain.manager.PreferencesManager
 import app.universal.patch.manager.ui.component.DASHBOARD_SCROLLBAR_THUMB_LENGTH
 import app.universal.patch.manager.ui.component.FlatDivider
@@ -71,9 +68,7 @@ import app.universal.patch.manager.util.resolveAppLanguageCode
 import app.universal.patch.manager.util.applyAppLanguage
 import app.universal.patch.manager.util.permission.hasNotificationPermission
 import app.universal.patch.manager.util.toast
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 
 @SuppressLint("BatteryLife")
@@ -87,7 +82,6 @@ internal fun SettingsTopLevelContent(
     val prefs: PreferencesManager = koinInject()
     val pm: PM = koinInject()
     val installerManager: InstallerManager = koinInject()
-    val rootInstaller: RootInstaller = koinInject()
     val lifecycleOwner = LocalLifecycleOwner.current
 
     val disablePatchCompatCheck by prefs.disablePatchVersionCompatCheck.getAsState()
@@ -101,7 +95,6 @@ internal fun SettingsTopLevelContent(
     val theme by prefs.theme.getAsState()
     val pureBlackTheme by prefs.pureBlackTheme.getAsState()
     val dynamicColor by prefs.dynamicColor.getAsState()
-    val showLsposedTab by prefs.showLsposedTab.getAsState()
 
     var showLanguageDialog by rememberSaveable { mutableStateOf(false) }
     var showThemeDialog by rememberSaveable { mutableStateOf(false) }
@@ -134,17 +127,6 @@ internal fun SettingsTopLevelContent(
     val shizukuStatus = remember(deviceRefreshTick) {
         installerManager.shizukuStatus(InstallerManager.InstallTarget.PATCHER)
     }
-    var hasRootAccess by remember { mutableStateOf(rootInstaller.currentRootGrant()) }
-    val checkRoot: ((Boolean) -> Unit) -> Unit = { done ->
-        scope.launch {
-            val granted = withContext(Dispatchers.IO) {
-                runCatching { rootInstaller.hasRootAccess(forceRefresh = true) }.getOrDefault(false)
-            }
-            hasRootAccess = granted
-            done(granted)
-        }
-    }
-
     val currentLanguageLabel = remember(appLanguage) {
         appLanguageOptions.firstOrNull { it.code.equals(appLanguage, ignoreCase = true) }?.labelRes
             ?: R.string.language_option_system
@@ -424,46 +406,6 @@ internal fun SettingsTopLevelContent(
                     statusActive = shizukuReady,
                     onClick = { showShizukuDialog = true }
                 )
-                FlatDivider()
-                // Root is asked for only when the owner taps: opening this screen must not prompt.
-                SettingsStatusRow(
-                    title = stringResource(R.string.settings_device_root_mount_title),
-                    subtitle = stringResource(R.string.settings_device_root_mount_subtitle),
-                    icon = Icons.Outlined.Security,
-                    statusText = stringResource(
-                        when (hasRootAccess) {
-                            true -> R.string.settings_status_available
-                            false -> R.string.settings_status_not_available
-                            null -> R.string.settings_status_check
-                        }
-                    ),
-                    statusActive = hasRootAccess == true,
-                    onClick = { checkRoot { } }
-                )
-                SettingsSwitchRow(
-                    title = stringResource(R.string.lsposed_modules),
-                    subtitle = stringResource(R.string.show_lsposed_tab_description),
-                    icon = Icons.Outlined.DeviceHub,
-                    checked = showLsposedTab,
-                    onCheckedChange = { enabled ->
-                        if (!enabled) {
-                            scope.launch { prefs.showLsposedTab.update(false) }
-                        } else {
-                            checkRoot { granted ->
-                                if (granted) scope.launch { prefs.showLsposedTab.update(true) }
-                                else context.toast(context.getString(R.string.lsposed_requires_root))
-                            }
-                        }
-                    }
-                )
-                if (showLsposedTab) {
-                    SettingsNavRow(
-                        title = stringResource(R.string.lsposed_modules),
-                        subtitle = null,
-                        icon = Icons.Outlined.DeviceHub,
-                        onClick = { navigate(Settings.Lsposed) }
-                    )
-                }
             }
         }
 

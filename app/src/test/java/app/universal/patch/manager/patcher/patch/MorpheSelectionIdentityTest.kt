@@ -58,7 +58,7 @@ class MorpheSelectionIdentityTest {
         val edited = mapOf(1 to setOf("TV"), 2 to setOf("TV"))
         val bundles = listOf(tv, other)
         fun recommend(keys: Set<String>) = tv.recommendationSelection(keys, false)
-            .forCurrentBuild(bundles, edited).patches(bundles, false, PatchInstallerType.STANDARD, true, false)
+            .forCurrentBuild(bundles, edited).patches(bundles, false, PatchInstallerType.STANDARD, true)
         assertEquals(mapOf(1 to setOf("tv")), recommend(setOf("phone")))
         assertEquals(mapOf(1 to setOf("Common")), recommend(setOf("phone", "Common")))
         assertTrue(tv.recommendationSelection(setOf("phone"), false).patchSelection.needsMatchingMorpheBuild(bundles))

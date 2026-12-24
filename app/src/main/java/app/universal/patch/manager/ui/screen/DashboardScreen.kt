@@ -11,8 +11,6 @@ import app.universal.patch.manager.util.withHapticFeedback
 import app.universal.patch.manager.ui.component.persistentControls
 import android.annotation.SuppressLint
 import android.app.Activity
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageInfo
 import android.net.Uri
@@ -220,8 +218,6 @@ import app.universal.patch.manager.ui.viewmodel.AppSelectorViewModel
 import app.universal.patch.manager.ui.viewmodel.BundleListViewModel
 import app.universal.patch.manager.ui.model.InstalledAppAction
 import app.universal.patch.manager.ui.viewmodel.InstallResult
-import app.universal.patch.manager.ui.viewmodel.MountWarningAction
-import app.universal.patch.manager.ui.viewmodel.MountWarningReason
 import app.universal.patch.manager.ui.viewmodel.NewPluginNotification
 import app.universal.patch.manager.util.RequestInstallAppsContract
 import app.universal.patch.manager.util.AppInfo
@@ -229,7 +225,6 @@ import app.universal.patch.manager.util.BundleDeepLink
 import app.universal.patch.manager.util.PatchBundleFileIntent
 import app.universal.patch.manager.util.EventEffect
 import app.universal.patch.manager.util.ExportNameFormatter
-import app.universal.patch.manager.util.FilenameUtils
 import app.universal.patch.manager.util.PatchBundleExportData
 import app.universal.patch.manager.util.PatchedAppExportData
 import app.universal.patch.manager.util.isAllowedApkFile
@@ -316,8 +311,6 @@ fun DashboardScreen(
     val exportFormat by prefs.patchedAppExportFormat.getAsState()
     val dashboardApkInputDirectory by prefs.dashboardApkInputLastDirectory.getAsState()
     val dashboardQuickExportDirectory by prefs.dashboardQuickExportLastDirectory.getAsState()
-    val rootMountDiagnosticsExportDirectory by
-        prefs.rootMountDiagnosticsExportLastDirectory.getAsState()
     val dashboardBundleInputDirectory by prefs.dashboardBundleInputLastDirectory.getAsState()
     val dashboardSavedAppsExportDirectory by
         prefs.dashboardSavedAppsExportLastDirectory.getAsState()
@@ -415,16 +408,6 @@ fun DashboardScreen(
     var quickDeleteIsEntry by remember { mutableStateOf(false) }
     var quickDeleteApp by remember { mutableStateOf<InstalledApp?>(null) }
     var showQuickSavedUninstallDialog by remember { mutableStateOf(false) }
-    var showQuickRootDiagnosticsActionsDialog by rememberSaveable { mutableStateOf(false) }
-    var showQuickRootDiagnosticsExportPicker by rememberSaveable { mutableStateOf(false) }
-    var quickRootDiagnosticsExportFileDialogState by remember {
-        mutableStateOf<QuickRootDiagnosticsExportDialogState?>(null)
-    }
-    var pendingQuickRootDiagnosticsExportConfirmation by remember {
-        mutableStateOf<PendingQuickRootDiagnosticsExportConfirmation?>(null)
-    }
-    var quickRootDiagnosticsExportInProgress by rememberSaveable { mutableStateOf(false) }
-    var pendingQuickRootDiagnosticsFileName by rememberSaveable { mutableStateOf<String?>(null) }
     var showQuickMixedBundleDialog by remember { mutableStateOf(false) }
     var showQuickMixedRevancedPatcherDialog by remember { mutableStateOf(false) }
     var pendingRepatchSourceWarning by remember {
@@ -486,7 +469,7 @@ fun DashboardScreen(
     ) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                installedAppsViewModel.refreshDeviceAndMountState()
+                installedAppsViewModel.refreshDeviceState()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -496,228 +479,6 @@ fun DashboardScreen(
     }
     SideEffect {
         quickActionViewModel?.onBackClick = {}
-    }
-
-    val quickRootDiagnosticsPermissionLauncher =
-        rememberLauncherForActivityResult(permissionContract) { granted ->
-            if (granted) {
-                showQuickRootDiagnosticsExportPicker = true
-            }
-        }
-    val quickRootDiagnosticsDocumentLauncher = rememberLauncherForActivityResult(
-        contract = RememberedCreateDocument("text/plain") {
-            rootMountDiagnosticsExportDirectory.takeIf(String::isNotBlank)?.let(Uri::parse)
-        }
-    ) { uri ->
-        val actionViewModel = quickActionViewModel
-        if (uri != null && actionViewModel != null) {
-            composableScope.launch {
-                prefs.rootMountDiagnosticsExportLastDirectory.update(
-                    uri.toPickerDirectoryUri().toString()
-                )
-            }
-            quickRootDiagnosticsExportInProgress = true
-            actionViewModel.exportRootMountDiagnosticsToUri(uri) { success ->
-                quickRootDiagnosticsExportInProgress = false
-                if (success) showQuickRootDiagnosticsExportPicker = false
-            }
-        }
-        pendingQuickRootDiagnosticsFileName = null
-    }
-    fun openQuickRootDiagnosticsExportPicker() {
-        val packageName = quickActionViewModel?.installedApp?.currentPackageName
-            ?: quickActionPackage
-            ?: "diagnostics"
-        val fileName = FilenameUtils.timestampedLogFileName("root-mount-$packageName")
-        pendingQuickRootDiagnosticsFileName = fileName
-        if (useCustomFilePicker) {
-            if (fs.hasStoragePermission()) {
-                showQuickRootDiagnosticsExportPicker = true
-            } else {
-                quickRootDiagnosticsPermissionLauncher.launch(permissionName)
-            }
-        } else {
-            quickRootDiagnosticsDocumentLauncher.launch(fileName)
-        }
-    }
-
-    if (showQuickRootDiagnosticsActionsDialog) {
-        quickActionViewModel?.let { actionViewModel ->
-            RootMountDiagnosticsActionsDialog(
-                onDismiss = { showQuickRootDiagnosticsActionsDialog = false },
-                onCopy = {
-                    showQuickRootDiagnosticsActionsDialog = false
-                    composableScope.launch {
-                        val content = actionViewModel.readRootMountDiagnostics() ?: return@launch
-                        val clipboard = androidContext.getSystemService(ClipboardManager::class.java)
-                        if (clipboard == null) {
-                            androidContext.toast(
-                                androidContext.getString(R.string.root_mount_diagnostics_copy_failed)
-                            )
-                            return@launch
-                        }
-                        clipboard.setPrimaryClip(
-                            ClipData.newPlainText("Root mount diagnostics", content)
-                        )
-                        androidContext.toast(
-                            androidContext.getString(R.string.root_mount_diagnostics_copy_success)
-                        )
-                    }
-                },
-                onExport = {
-                    showQuickRootDiagnosticsActionsDialog = false
-                    openQuickRootDiagnosticsExportPicker()
-                }
-            )
-        }
-    }
-
-    if (showQuickRootDiagnosticsExportPicker && useCustomFilePicker) {
-        PathSelectorDialog(
-            roots = storageRoots,
-            onSelect = { path ->
-                if (path == null) {
-                    showQuickRootDiagnosticsExportPicker = false
-                    pendingQuickRootDiagnosticsFileName = null
-                }
-            },
-            fileFilter = { false },
-            allowDirectorySelection = true,
-            fileTypeLabel = ".txt",
-            confirmButtonText = stringResource(R.string.save),
-            onConfirm = { directory ->
-                quickRootDiagnosticsExportFileDialogState =
-                    QuickRootDiagnosticsExportDialogState(
-                        directory = directory,
-                        fileName = pendingQuickRootDiagnosticsFileName
-                            ?: FilenameUtils.timestampedLogFileName("root-mount")
-                    )
-            },
-            lastDirectoryPreference = prefs.rootMountDiagnosticsExportLastDirectory
-        )
-    }
-
-    quickRootDiagnosticsExportFileDialogState?.let { state ->
-        ExportRootDiagnosticsFileNameDialog(
-            initialName = state.fileName,
-            onDismiss = {
-                quickRootDiagnosticsExportFileDialogState = null
-                pendingQuickRootDiagnosticsFileName = null
-            },
-            onConfirm = { fileName ->
-                val trimmedName = fileName.trim()
-                if (trimmedName.isBlank()) return@ExportRootDiagnosticsFileNameDialog
-                val finalName = if (trimmedName.endsWith(".txt", ignoreCase = true)) {
-                    trimmedName
-                } else {
-                    "$trimmedName.txt"
-                }
-                quickRootDiagnosticsExportFileDialogState = null
-                pendingQuickRootDiagnosticsFileName = null
-                val target = state.directory.resolve(finalName)
-                if (Files.exists(target)) {
-                    pendingQuickRootDiagnosticsExportConfirmation =
-                        PendingQuickRootDiagnosticsExportConfirmation(
-                            state.directory,
-                            finalName
-                        )
-                } else {
-                    val actionViewModel = quickActionViewModel
-                    if (actionViewModel != null) {
-                        quickRootDiagnosticsExportInProgress = true
-                        actionViewModel.exportRootMountDiagnosticsToPath(target) { success ->
-                            quickRootDiagnosticsExportInProgress = false
-                            if (success) showQuickRootDiagnosticsExportPicker = false
-                        }
-                    }
-                }
-            }
-        )
-    }
-
-    pendingQuickRootDiagnosticsExportConfirmation?.let { state ->
-        ConfirmDialog(
-            onDismiss = {
-                pendingQuickRootDiagnosticsExportConfirmation = null
-                quickRootDiagnosticsExportFileDialogState =
-                    QuickRootDiagnosticsExportDialogState(state.directory, state.fileName)
-            },
-            onConfirm = {
-                pendingQuickRootDiagnosticsExportConfirmation = null
-                val actionViewModel = quickActionViewModel
-                if (actionViewModel != null) {
-                    quickRootDiagnosticsExportInProgress = true
-                    actionViewModel.exportRootMountDiagnosticsToPath(
-                        state.directory.resolve(state.fileName)
-                    ) { success ->
-                        quickRootDiagnosticsExportInProgress = false
-                        if (success) showQuickRootDiagnosticsExportPicker = false
-                    }
-                }
-            },
-            title = stringResource(R.string.export_overwrite_title),
-            description = stringResource(
-                R.string.export_overwrite_description,
-                state.fileName
-            ),
-            icon = Icons.Outlined.WarningAmber
-        )
-    }
-
-    if (quickRootDiagnosticsExportInProgress) {
-        AlertDialog(
-            onDismissRequest = {},
-            icon = {
-                Icon(
-                    Icons.Outlined.Description,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
-                )
-            },
-            title = {
-                Text(
-                    stringResource(R.string.root_mount_diagnostics_save_title),
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            },
-            text = {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        stringResource(R.string.root_mount_diagnostics_exporting),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    LinearProgressIndicator(
-                        modifier = Modifier
-                            .fillMaxWidth(0.7f)
-                            .clip(RoundedCornerShape(999.dp))
-                    )
-                }
-            },
-            confirmButton = {},
-            dismissButton = {},
-            shape = MaterialTheme.shapes.extraLarge.withClassicCorner(28.dp)
-        )
-    }
-
-    LaunchedEffect(
-        quickActionViewModel?.installedApp?.currentPackageName,
-        quickActionViewModel?.isMounted,
-        quickActionViewModel?.supportsRootMount
-    ) {
-        val app = quickActionViewModel?.installedApp ?: return@LaunchedEffect
-        val packageName = app.currentPackageName
-        if (app.installType == InstallType.MOUNT && quickActionViewModel.supportsRootMount) {
-            installedAppsViewModel.mountedOnDeviceMap[packageName] =
-                quickActionViewModel.isMounted
-        } else {
-            installedAppsViewModel.mountedOnDeviceMap.remove(packageName)
-        }
     }
 
     var showBundleFilePicker by rememberSaveable { mutableStateOf(false) }
@@ -882,10 +643,6 @@ fun DashboardScreen(
             showSavedAppsExportPicker = false
             quickExportDialogState = null
             pendingQuickExportConfirmation = null
-            showQuickRootDiagnosticsExportPicker = false
-            quickRootDiagnosticsExportFileDialogState = null
-            pendingQuickRootDiagnosticsExportConfirmation = null
-            pendingQuickRootDiagnosticsFileName = null
         }
     }
 
@@ -1168,70 +925,11 @@ fun DashboardScreen(
                 pendingQuickAction = null
             }
             InstalledAppAction.INSTALL_OR_UPDATE -> {
-                if (
-                    actionApp.installType == InstallType.MOUNT &&
-                    actionViewModel.supportsRootMount
-                ) {
-                    if (!actionViewModel.primaryInstallerIsMount) {
-                        val mountAction = if (actionViewModel.isMounted) {
-                            MountWarningAction.UPDATE
-                        } else {
-                            MountWarningAction.INSTALL
-                        }
-                        actionViewModel.showMountWarning(
-                            mountAction,
-                            MountWarningReason.PRIMARY_NOT_MOUNT_FOR_MOUNT_APP
-                        )
-                    } else {
-                        if (actionViewModel.isMounted) {
-                            actionViewModel.remountSavedInstallation()
-                        } else {
-                            actionViewModel.mountOrUnmount()
-                        }
-                    }
-                } else if (
-                    actionViewModel.primaryInstallerIsMount &&
-                    actionViewModel.supportsRootMount
-                ) {
-                    val mountAction = if (actionViewModel.isInstalledOnDevice) {
-                        MountWarningAction.UPDATE
-                    } else {
-                        MountWarningAction.INSTALL
-                    }
-                    actionViewModel.showMountWarning(
-                        mountAction,
-                        MountWarningReason.PRIMARY_IS_MOUNT_FOR_NON_MOUNT_APP
-                    )
-                } else {
-                    actionViewModel.installSavedApp()
-                }
-                pendingQuickAction = null
-            }
-            InstalledAppAction.REPAIR_ROOT_MOUNT -> {
-                actionViewModel.repairRootMount()
-                pendingQuickAction = null
-            }
-            InstalledAppAction.EXPORT_ROOT_MOUNT_DIAGNOSTICS -> {
-                showQuickRootDiagnosticsActionsDialog = true
+                actionViewModel.installSavedApp()
                 pendingQuickAction = null
             }
             InstalledAppAction.UNINSTALL -> {
-                if (
-                    actionApp.installType == InstallType.MOUNT &&
-                    actionViewModel.supportsRootMount
-                ) {
-                    actionViewModel.unmountSavedInstallation()
-                } else if (
-                    actionViewModel.primaryInstallerIsMount &&
-                    actionViewModel.supportsRootMount
-                ) {
-                    actionViewModel.showMountWarning(
-                        MountWarningAction.UNINSTALL,
-                        MountWarningReason.PRIMARY_IS_MOUNT_FOR_NON_MOUNT_APP
-                    )
-                } else {
-                    showQuickSavedUninstallDialog = true
-                }
+                showQuickSavedUninstallDialog = true
                 pendingQuickAction = null
             }
             InstalledAppAction.DELETE -> {
@@ -1276,7 +974,6 @@ fun DashboardScreen(
         }
     }
 
-    quickActionViewModel?.let { RootRestoreDowngradeDialog(it) }
 
     if (showPatchProfilesDialog) {
         PatchProfilesDialog(
@@ -1707,56 +1404,6 @@ fun DashboardScreen(
         )
     }
 
-    quickActionViewModel?.mountVersionMismatchMessage?.let { message ->
-        AlertDialog(
-            onDismissRequest = quickActionViewModel::dismissMountVersionMismatch,
-            confirmButton = {
-                TextButton(onClick = quickActionViewModel::dismissMountVersionMismatch) {
-                    Text(stringResource(R.string.ok))
-                }
-            },
-            title = { CenteredDialogTitle(stringResource(R.string.mount_version_mismatch_title)) },
-            text = { Text(message) }
-        )
-    }
-
-    quickActionViewModel?.mountWarning?.let { warning ->
-        val (descriptionRes, titleRes) = when (warning.reason) {
-            MountWarningReason.PRIMARY_IS_MOUNT_FOR_NON_MOUNT_APP ->
-                when (warning.action) {
-                    MountWarningAction.INSTALL -> R.string.installer_mount_warning_install
-                    MountWarningAction.UPDATE -> R.string.installer_mount_warning_update
-                    MountWarningAction.UNINSTALL -> R.string.installer_mount_warning_uninstall
-                } to R.string.installer_mount_warning_title
-
-            MountWarningReason.PRIMARY_NOT_MOUNT_FOR_MOUNT_APP ->
-                when (warning.action) {
-                    MountWarningAction.INSTALL -> R.string.installer_mount_mismatch_install
-                    MountWarningAction.UPDATE -> R.string.installer_mount_mismatch_update
-                    MountWarningAction.UNINSTALL -> R.string.installer_mount_mismatch_uninstall
-                } to R.string.installer_mount_mismatch_title
-        }
-
-        AlertDialog(
-            onDismissRequest = quickActionViewModel::clearMountWarning,
-            confirmButton = {
-                TextButton(onClick = quickActionViewModel::clearMountWarning) {
-                    Text(stringResource(R.string.ok))
-                }
-            },
-            title = { CenteredDialogTitle(stringResource(titleRes)) },
-            text = {
-                Text(
-                    text = stringResource(descriptionRes),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
-        )
-    }
-
-
-
     if (showQuickSavedUninstallDialog) {
         ConfirmDialog(
             onDismiss = { showQuickSavedUninstallDialog = false },
@@ -1773,8 +1420,6 @@ fun DashboardScreen(
     if (showQuickDeleteDialog) {
         val deleteEntry = quickDeleteIsEntry
         val deleteApp = quickDeleteApp
-        val removesRootMount = deleteApp?.installType == InstallType.MOUNT ||
-            (deleteApp == null && quickActionViewModel?.installedApp?.installType == InstallType.MOUNT)
         ConfirmDialog(
             onDismiss = {
                 showQuickDeleteDialog = false
@@ -1793,14 +1438,12 @@ fun DashboardScreen(
             },
             title = stringResource(
                 when {
-                    removesRootMount -> R.string.delete_root_mount_saved_app_title
                     deleteEntry -> R.string.delete_saved_entry_title
                     else -> R.string.delete_saved_app_title
                 }
             ),
             description = stringResource(
                 when {
-                    removesRootMount -> R.string.delete_root_mount_saved_app_description
                     deleteEntry -> R.string.delete_saved_entry_description
                     else -> R.string.delete_saved_app_description
                 }
@@ -2232,16 +1875,6 @@ private data class QuickExportDialogState(
 )
 
 private data class PendingQuickExportConfirmation(
-    val directory: Path,
-    val fileName: String
-)
-
-private data class QuickRootDiagnosticsExportDialogState(
-    val directory: Path,
-    val fileName: String
-)
-
-private data class PendingQuickRootDiagnosticsExportConfirmation(
     val directory: Path,
     val fileName: String
 )

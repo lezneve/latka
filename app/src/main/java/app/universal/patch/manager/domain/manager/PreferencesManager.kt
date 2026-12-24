@@ -29,7 +29,6 @@ import app.universal.patch.manager.ui.model.PatchBundleActionKey
 import app.universal.patch.manager.ui.model.BatchResultActionKey
 import app.universal.patch.manager.ui.model.SavedAppActionKey
 import app.universal.patch.manager.ui.model.PatchProfileActionKey
-import app.universal.patch.manager.ui.model.LsposedModuleActionKey
 
 enum class SearchForUpdatesBackgroundInterval(val displayName: Int, val value: Long) {
     NEVER(R.string.never, 0),
@@ -80,8 +79,6 @@ class PreferencesManager(
             SavedAppActionKey.DefaultOrder.joinToString(",") { it.storageId }
         private val PATCH_PROFILE_ACTION_ORDER_DEFAULT =
             PatchProfileActionKey.DefaultOrder.joinToString(",") { it.storageId }
-        private val LSPOSED_MODULE_ACTION_ORDER_DEFAULT =
-            LsposedModuleActionKey.DefaultOrder.joinToString(",") { it.storageId }
         const val MIN_BUNDLE_CHANGELOG_HISTORY_LIMIT = 1
         const val DEFAULT_BUNDLE_CHANGELOG_FETCH_LIMIT = 20
         const val DEFAULT_BUNDLE_CHANGELOG_STORAGE_LIMIT = 40
@@ -104,7 +101,6 @@ class PreferencesManager(
     val disablePatchSelectionTabSwipe = booleanPreference("disable_patch_selection_tab_swipe", false)
     val preventAccidentalTouching = booleanPreference("prevent_accidental_touching", true)
     val showPatchProfilesTab = booleanPreference("show_patch_profiles_tab", true)
-    val showLsposedTab = booleanPreference("show_lsposed_tab", false)
     val appSelectorSortMode = stringPreference("app_selector_sort_mode", "NAME_ASC")
     val batchQueueAppSelectorSortMode = stringPreference("batch_queue_app_selector_sort_mode", "NAME_ASC")
     val expressiveDesign = booleanPreference("expressive_design", true)
@@ -127,8 +123,6 @@ class PreferencesManager(
     val useJvmRuntime = booleanPreference("patcher_jvm", true)
     val patcherLogMode = enumPreference("patcher_log_mode", PatcherLogMode.DEFAULT)
     val patchAvailabilityEnabled = booleanPreference("patch_availability_enabled", true)
-    val removeGmsCoreForPrimaryMount =
-        booleanPreference("remove_gmscore_for_primary_mount", true)
 
     // Code adapted from Morphe, see third-party/NOTICE for more information
     // https://github.com/MorpheApp/morphe-manager/blob/a2c3d31bd7ab42e6bc4b9dd528ed856fc72fb948/app/src/main/java/app/morphe/manager/domain/manager/PreferencesManager.kt
@@ -141,8 +135,6 @@ class PreferencesManager(
     val patchBundleImportSearchUpdate = booleanPreference("patch_bundle_import_search_update", true)
     val dashboardBundlesFabCollapsed = booleanPreference("dashboard_bundles_fab_collapsed", false)
     val dashboardAppsFabCollapsed = booleanPreference("dashboard_apps_fab_collapsed", false)
-    val dashboardLsposedFabCollapsed = booleanPreference("dashboard_lsposed_fab_collapsed", false)
-    val rootMountToolsCollapsed = booleanPreference("root_mount_tools_collapsed", false)
     private val dashboardProgressBannerCollapsed =
         booleanPreference("dashboard_progress_banner_collapsed", false)
     private val dashboardBundleBannerStateMigrated =
@@ -425,10 +417,6 @@ class PreferencesManager(
         stringPreference("patch_profile_action_order", PATCH_PROFILE_ACTION_ORDER_DEFAULT)
     val patchProfileHiddenActions =
         stringSetPreference("patch_profile_hidden_actions", emptySet())
-    val lsposedModuleActionOrder =
-        stringPreference("lsposed_module_action_order", LSPOSED_MODULE_ACTION_ORDER_DEFAULT)
-    val lsposedModuleHiddenActions =
-        stringSetPreference("lsposed_module_hidden_actions", emptySet())
     val patchSelectionHiddenActions =
         stringSetPreference("patch_selection_hidden_actions", emptySet())
     val patchSelectionShowVersionTags = booleanPreference("patch_selection_show_version_tags", true)
@@ -496,13 +484,9 @@ class PreferencesManager(
     val patchSelectionExportLastDirectory =
         stringPreference("file_picker_patch_selection_export_directory", "")
     val currentKeystoreExportLastDirectory = stringPreference("file_picker_current_keystore_export_directory", "")
-    val lsposedModuleInputLastDirectory =
-        stringPreference("file_picker_lsposed_module_input_directory", "")
     val patchOptionFileInputLastDirectory =
         stringPreference("file_picker_patch_option_file_input_directory", "")
     val patcherLogExportLastDirectory = stringPreference("file_picker_patcher_log_export_directory", "")
-    val rootMountDiagnosticsExportLastDirectory =
-        stringPreference("file_picker_root_mount_diagnostics_export_directory", "")
     val patchBundleDiscoveryExportLastDirectory =
         stringPreference("file_picker_patch_bundle_discovery_export_directory", "")
     val advancedLogExportLastDirectory =
@@ -537,10 +521,8 @@ class PreferencesManager(
             "everythingExportLastDirectory" to everythingExportLastDirectory,
             "patchSelectionExportLastDirectory" to patchSelectionExportLastDirectory,
             "currentKeystoreExportLastDirectory" to currentKeystoreExportLastDirectory,
-            "lsposedModuleInputLastDirectory" to lsposedModuleInputLastDirectory,
             "patchOptionFileInputLastDirectory" to patchOptionFileInputLastDirectory,
             "patcherLogExportLastDirectory" to patcherLogExportLastDirectory,
-            "rootMountDiagnosticsExportLastDirectory" to rootMountDiagnosticsExportLastDirectory,
             "patchBundleDiscoveryExportLastDirectory" to patchBundleDiscoveryExportLastDirectory,
             "advancedLogExportLastDirectory" to advancedLogExportLastDirectory,
             "downloadsExportLastDirectory" to downloadsExportLastDirectory,
@@ -622,7 +604,6 @@ class PreferencesManager(
         val disablePatchSelectionTabSwipe: Boolean? = null,
         val preventAccidentalTouching: Boolean? = null,
         val showPatchProfilesTab: Boolean? = null,
-        val showLsposedTab: Boolean? = null,
         val appSelectorSortMode: String? = null,
         val batchQueueAppSelectorSortMode: String? = null,
         val themePresetSelectionName: String? = null,
@@ -639,7 +620,6 @@ class PreferencesManager(
         val useJvmRuntime: Boolean? = null,
         val patcherLogMode: PatcherLogMode? = null,
         val patchAvailabilityEnabled: Boolean? = null,
-        val removeGmsCoreForPrimaryMount: Boolean? = null,
         val expressiveDesign: Boolean? = null,
         val theme: Theme? = null,
         val appLanguage: String? = null,
@@ -653,14 +633,12 @@ class PreferencesManager(
         val enableSavedApps: Boolean? = null,
         val disableSavedAppOverwrite: Boolean? = null,
         val showSavedAppBundleUpdateBadges: Boolean? = null,
-        val rootMountToolsCollapsed: Boolean? = null,
         val patchedAppExportFormat: String? = null,
         val officialBundleRemoved: Boolean? = null,
         val officialBundleSortOrder: Int? = null,
         val officialBundleCustomDisplayName: String? = null,
         val dashboardBundlesFabCollapsed: Boolean? = null,
         val dashboardAppsFabCollapsed: Boolean? = null,
-        val dashboardLsposedFabCollapsed: Boolean? = null,
         val dashboardProgressBannerCollapsed: Boolean? = null,
         val dashboardBundleImportBannerCollapsed: Boolean? = null,
         val dashboardBundleUpdateBannerCollapsed: Boolean? = null,
@@ -728,8 +706,6 @@ class PreferencesManager(
         val savedAppHiddenActions: Set<String>? = null,
         val patchProfileActionOrder: String? = null,
         val patchProfileHiddenActions: Set<String>? = null,
-        val lsposedModuleActionOrder: String? = null,
-        val lsposedModuleHiddenActions: Set<String>? = null,
         val acknowledgedDownloaderPlugins: Set<String>? = null,
         val downloaderPluginSourcesJson: String? = null,
         val trustedApkDownloadHelpersJson: String? = null,
@@ -877,7 +853,6 @@ class PreferencesManager(
             disablePatchSelectionTabSwipe = disablePatchSelectionTabSwipe.value,
             preventAccidentalTouching = preventAccidentalTouching.value,
             showPatchProfilesTab = showPatchProfilesTab.value,
-            showLsposedTab = showLsposedTab.value,
             appSelectorSortMode = appSelectorSortMode.value,
             batchQueueAppSelectorSortMode = batchQueueAppSelectorSortMode.value,
             themePresetSelectionName = themePresetSelectionName.value,
@@ -939,7 +914,6 @@ class PreferencesManager(
             useJvmRuntime = useJvmRuntime.value,
             patcherLogMode = patcherLogMode.value,
             patchAvailabilityEnabled = patchAvailabilityEnabled.value,
-            removeGmsCoreForPrimaryMount = removeGmsCoreForPrimaryMount.value,
             autoCollapsePatcherSteps = autoCollapsePatcherSteps.value,
             patcherInformationExpanded = patcherInformationExpanded.value,
             autoExpandRunningSteps = autoExpandRunningSteps.value,
@@ -947,7 +921,6 @@ class PreferencesManager(
             enableSavedApps = enableSavedApps.value,
             disableSavedAppOverwrite = disableSavedAppOverwrite.value,
             showSavedAppBundleUpdateBadges = showSavedAppBundleUpdateBadges.value,
-            rootMountToolsCollapsed = rootMountToolsCollapsed.value,
             patchedAppExportFormat = patchedAppExportFormat.value,
             installerPrimary = installerPrimary.value,
             installerFallback = installerFallback.value,
@@ -970,7 +943,6 @@ class PreferencesManager(
             keystoreKeyPass = keystoreKeyPass.value,
             dashboardBundlesFabCollapsed = dashboardBundlesFabCollapsed.value,
             dashboardAppsFabCollapsed = dashboardAppsFabCollapsed.value,
-            dashboardLsposedFabCollapsed = dashboardLsposedFabCollapsed.value,
             dashboardProgressBannerCollapsed =
                 dashboardBundleImportBannerCollapsed.value && dashboardBundleUpdateBannerCollapsed.value,
             dashboardBundleImportBannerCollapsed = dashboardBundleImportBannerCollapsed.value,
@@ -1008,8 +980,6 @@ class PreferencesManager(
             savedAppHiddenActions = savedAppHiddenActions.value,
             patchProfileActionOrder = patchProfileActionOrder.value,
             patchProfileHiddenActions = patchProfileHiddenActions.value,
-            lsposedModuleActionOrder = lsposedModuleActionOrder.value,
-            lsposedModuleHiddenActions = lsposedModuleHiddenActions.value
         )
     }
 
@@ -1087,7 +1057,6 @@ class PreferencesManager(
         snapshot.disablePatchSelectionTabSwipe?.let { disablePatchSelectionTabSwipe.value = it }
         snapshot.preventAccidentalTouching?.let { preventAccidentalTouching.value = it }
         snapshot.showPatchProfilesTab?.let { showPatchProfilesTab.value = it }
-        snapshot.showLsposedTab?.let { showLsposedTab.value = it }
         snapshot.appSelectorSortMode?.takeIf { it.isNotBlank() }?.let { appSelectorSortMode.value = it }
         snapshot.batchQueueAppSelectorSortMode?.takeIf { it.isNotBlank() }?.let {
             batchQueueAppSelectorSortMode.value = it
@@ -1133,7 +1102,6 @@ class PreferencesManager(
     }
 
     private fun EditorContext.importRuntimeAndInstallerSettings(snapshot: SettingsSnapshot) {
-        snapshot.dashboardLsposedFabCollapsed?.let { dashboardLsposedFabCollapsed.value = it }
         snapshot.slimPatchedApk?.let { slimPatchedApk.value = it }
         snapshot.stripUnusedNativeLibs?.let { stripUnusedNativeLibs.value = it }
         snapshot.skipUnneededSplitApks?.let { skipUnneededSplitApks.value = it }
@@ -1145,7 +1113,6 @@ class PreferencesManager(
         snapshot.useJvmRuntime?.let { useJvmRuntime.value = it }
         snapshot.patcherLogMode?.let { patcherLogMode.value = it }
         snapshot.patchAvailabilityEnabled?.let { patchAvailabilityEnabled.value = it }
-        snapshot.removeGmsCoreForPrimaryMount?.let { removeGmsCoreForPrimaryMount.value = it }
         snapshot.autoCollapsePatcherSteps?.let { autoCollapsePatcherSteps.value = it }
         snapshot.patcherInformationExpanded?.let { patcherInformationExpanded.value = it }
         snapshot.autoExpandRunningSteps?.let { autoExpandRunningSteps.value = it }
@@ -1153,7 +1120,6 @@ class PreferencesManager(
         snapshot.enableSavedApps?.let { enableSavedApps.value = it }
         snapshot.disableSavedAppOverwrite?.let { disableSavedAppOverwrite.value = it }
         snapshot.showSavedAppBundleUpdateBadges?.let { showSavedAppBundleUpdateBadges.value = it }
-        snapshot.rootMountToolsCollapsed?.let { rootMountToolsCollapsed.value = it }
         snapshot.patchedAppExportFormat?.let { patchedAppExportFormat.value = it }
         val importedPrimary = snapshot.installerPrimary
         val importedFallback = snapshot.installerFallback
@@ -1254,8 +1220,6 @@ class PreferencesManager(
         snapshot.savedAppHiddenActions?.let { savedAppHiddenActions.value = it }
         snapshot.patchProfileActionOrder?.let { patchProfileActionOrder.value = it }
         snapshot.patchProfileHiddenActions?.let { patchProfileHiddenActions.value = it }
-        snapshot.lsposedModuleActionOrder?.let { lsposedModuleActionOrder.value = it }
-        snapshot.lsposedModuleHiddenActions?.let { lsposedModuleHiddenActions.value = it }
     }
 
     private fun EditorContext.importDiscoverySettings(snapshot: SettingsSnapshot) {

@@ -11,7 +11,6 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -81,15 +80,13 @@ fun InstallerPickerDialog(
         options.filterNot { option -> installerManager.usesPlayStoreSource(option.token) }
     }
     fun playStoreModeAvailable(token: InstallerManager.Token): Boolean {
+        if (!installerManager.supportsPlayStoreMode(token)) return false
         val configuredToken = installerManager.withPlayStoreMode(token, true)
         return options.any { option ->
             option.token == configuredToken && option.availability.available
         }
     }
     var showShizukuConfiguration by remember { mutableStateOf(false) }
-    var playStoreConfigurationToken by remember {
-        mutableStateOf<InstallerManager.Token?>(null)
-    }
     var selectedToken by remember(initialSelection) {
         mutableStateOf(
             initialSelection
@@ -129,9 +126,7 @@ fun InstallerPickerDialog(
     }
 
     LaunchedEffect(selectedToken) {
-        if (!installerManager.supportsPlayStoreMode(selectedToken) ||
-            !playStoreModeAvailable(selectedToken)
-        ) {
+        if (!playStoreModeAvailable(selectedToken)) {
             installAsPlayStore = false
         }
     }
@@ -172,10 +167,6 @@ fun InstallerPickerDialog(
                     val selected = option.token == selectedToken
                     val isShizukuOption = option.token == InstallerManager.Token.Shizuku ||
                         option.token == InstallerManager.Token.ShizukuGooglePlay
-                    val hasPlayStoreConfiguration =
-                        (option.token == InstallerManager.Token.Internal ||
-                            option.token == InstallerManager.Token.AutoSaved) &&
-                            playStoreModeAvailable(option.token)
                     val desc = option.description?.takeIf { it.isNotBlank() }
                     val statusBadges = buildList {
                         option.availability.reason?.let { add(context.getString(it)) }
@@ -195,8 +186,6 @@ fun InstallerPickerDialog(
                         leadingContent = {
                             val iconDrawable = option.icon
                             val useInstallerIcon = iconDrawable != null && when (option.token) {
-                                InstallerManager.Token.PlayStore -> true
-                                InstallerManager.Token.RootPlayStore -> true
                                 InstallerManager.Token.Shizuku -> true
                                 InstallerManager.Token.ShizukuGooglePlay -> true
                                 is InstallerManager.Token.Component -> true
@@ -240,11 +229,12 @@ fun InstallerPickerDialog(
                         }
                     )
                     if (isShizukuOption) {
-                        Row(
+                        // Stacked: side by side the Ukrainian labels broke mid-word.
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             OutlinedButton(
                                 onClick = {
@@ -259,32 +249,16 @@ fun InstallerPickerDialog(
                                         )
                                     }
                                 },
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(stringResource(R.string.installer_action_open_shizuku))
                             }
                             FilledTonalButton(
                                 onClick = { showShizukuConfiguration = true },
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(stringResource(R.string.configure))
                             }
-                        }
-                    } else if (hasPlayStoreConfiguration) {
-                        FilledTonalButton(
-                            onClick = {
-                                if (selectedToken != option.token) {
-                                    installAsPlayStore = false
-                                }
-                                selectedToken = option.token
-                                playStoreConfigurationToken = option.token
-                            },
-                            enabled = enabled,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 8.dp)
-                        ) {
-                            Text(stringResource(R.string.configure))
                         }
                     }
                 }
@@ -314,21 +288,6 @@ fun InstallerPickerDialog(
                 scope.launch { prefs.autoUninstallWithShizuku.update(enabled) }
             },
             onDismiss = { showShizukuConfiguration = false }
-        )
-    }
-
-    playStoreConfigurationToken?.let { configurationToken ->
-        PlayStoreSourceConfigurationDialog(
-            installerName = visibleOptions
-                .firstOrNull { it.token == configurationToken }
-                ?.label
-                .orEmpty(),
-            installAsPlayStore = selectedToken == configurationToken && installAsPlayStore,
-            onInstallAsPlayStoreChange = { enabled ->
-                selectedToken = configurationToken
-                installAsPlayStore = enabled
-            },
-            onDismiss = { playStoreConfigurationToken = null }
         )
     }
 }

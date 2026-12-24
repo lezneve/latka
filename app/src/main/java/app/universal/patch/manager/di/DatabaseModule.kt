@@ -6,6 +6,7 @@ import app.universal.patch.manager.data.room.AppDatabase
 import app.universal.patch.manager.data.room.MIGRATION_1_2
 import app.universal.patch.manager.data.room.MIGRATION_21_22
 import app.universal.patch.manager.data.room.MIGRATION_22_23
+import app.universal.patch.manager.data.room.MIGRATION_23_24
 import app.universal.patch.manager.data.room.MIGRATION_2_3
 import app.universal.patch.manager.data.room.MIGRATION_3_4
 import app.universal.patch.manager.data.room.MIGRATION_4_5
@@ -53,12 +54,12 @@ val databaseModule = module {
                 MIGRATION_19_20,
                 MIGRATION_20_21,
                 MIGRATION_21_22,
-                MIGRATION_22_23
+                MIGRATION_22_23,
+                MIGRATION_23_24
             )
             .build()
 
     single {
         provideAppDatabase(androidContext())
     }
-    single { get<AppDatabase>().lsposedModuleDao() }
 }

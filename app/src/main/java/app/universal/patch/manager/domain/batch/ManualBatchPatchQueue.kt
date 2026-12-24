@@ -19,7 +19,6 @@ data class ManualBatchPatchEntry(
     val input: SelectedApp,
     val selection: PatchSelection,
     val options: Options,
-    val useMount: Boolean,
     val signatureWorkflow: PatchProfilePayload.SignatureWorkflow? = null,
     val sourceEntryKey: String? = null,
     // Identifies the entry: the same app can be queued once for each set of patch bundles.
@@ -79,7 +78,6 @@ class ManualBatchPatchQueue internal constructor(
         input: SelectedApp,
         selection: PatchSelection,
         options: Options,
-        useMount: Boolean,
         signatureWorkflow: PatchProfilePayload.SignatureWorkflow? = null,
         sourceEntryKey: String? = null,
         key: String? = null,
@@ -114,7 +112,6 @@ class ManualBatchPatchQueue internal constructor(
                         downloadScope = downloadScope,
                         pendingMorpheOptions = pendingMorpheOptions,
                         preserveOnAttach = preserveOnAttach,
-                        useMount = useMount,
                         signatureWorkflow = signatureWorkflow,
                         sourceEntryKey = sourceEntryKey,
                         key = previous?.key

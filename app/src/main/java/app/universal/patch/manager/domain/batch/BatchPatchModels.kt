@@ -117,7 +117,6 @@ data class BatchPatchItem(
     val profileInstallerToken: String? = null,
     val signatureWorkflow: PatchProfilePayload.SignatureWorkflow =
         PatchProfilePayload.SignatureWorkflow(),
-    val useMount: Boolean = false,
     val hadPatchFailures: Boolean = false,
     val progressEvents: List<ProgressEvent> = emptyList(),
     val patcherProgress: PatcherProgressSnapshot? = null,
@@ -496,7 +495,6 @@ data class BatchResultItemSnapshot(
     val repatchSourcePath: String? = null,
     val sourceEntryKey: String? = null,
     val profileInstallerToken: String? = null,
-    val useMount: Boolean = false,
     val hadPatchFailures: Boolean = true,
     val patcherEngine: String? = null,
     val patcherSessionInfo: PatcherSessionInfo = PatcherSessionInfo(),
@@ -608,7 +606,6 @@ internal fun ManualBatchPatchEntry.failedPlanItem(message: String) = BatchPatchI
     input = input,
     selection = selection,
     options = options,
-    useMount = useMount,
     signatureWorkflow = signatureWorkflow ?: PatchProfilePayload.SignatureWorkflow(),
     sourceEntryKey = sourceEntryKey,
     preserveOnAttach = preserveOnAttach,
@@ -623,7 +620,7 @@ internal fun ManualBatchPatchEntry.failedPlanItem(message: String) = BatchPatchI
 )
 
 internal fun BatchPatchItem.toManualRetryEntry(): ManualBatchPatchEntry? = input?.let { attached ->
-    ManualBatchPatchEntry(input = attached, selection = selection, options = requestOptions, useMount = useMount,
+    ManualBatchPatchEntry(input = attached, selection = selection, options = requestOptions,
         signatureWorkflow = signatureWorkflow, sourceEntryKey = sourceEntryKey, key = key,
         pendingMorpheOptions = pendingMorpheOptions, preserveOnAttach = preserveOnAttach,
         restoredRequest = restoredRequest, downloadScope = downloadScope)
@@ -641,7 +638,7 @@ internal fun BatchPatchItem.forRestoredManualRetry(): BatchPatchItem? {
         downloadScope = downloadScope,
         followsPickerDefaults = followsPickerDefaults,
         sourceEntryKey = sourceEntryKey, signatureWorkflow = signatureWorkflow,
-        profileInstallerToken = profileInstallerToken, useMount = useMount,
+        profileInstallerToken = profileInstallerToken,
     )
 }
 

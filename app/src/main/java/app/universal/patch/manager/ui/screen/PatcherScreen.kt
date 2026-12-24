@@ -35,16 +35,12 @@ import androidx.compose.material.icons.outlined.Cancel
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.FileDownload
-import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.PostAdd
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomAppBar
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
@@ -81,7 +77,6 @@ import app.universal.patch.manager.ui.component.patcher.PatchWarningNotice
 import app.universal.patch.manager.R
 import app.universal.patch.manager.data.platform.Filesystem
 import app.universal.patch.manager.domain.installer.InstallerManager
-import app.universal.patch.manager.domain.installer.root.RootMountPhase
 import app.universal.patch.manager.ui.component.AppScaffold
 import app.universal.patch.manager.ui.component.AppTopBar
 import app.universal.patch.manager.ui.model.State
@@ -91,7 +86,6 @@ import app.universal.patch.manager.ui.component.InterceptBackHandler
 import app.universal.patch.manager.ui.component.InstallerStatusDialog
 import app.universal.patch.manager.ui.component.TransparentLoadingDialog
 import app.universal.patch.manager.ui.component.haptics.HapticExtendedFloatingActionButton
-import app.universal.patch.manager.ui.component.haptics.HapticFloatingActionButton
 import app.universal.patch.manager.ui.component.patches.PathSelectorDialog
 import app.universal.patch.manager.ui.component.RememberedCreateDocument
 import app.universal.patch.manager.ui.component.toPickerDirectoryUri
@@ -105,7 +99,6 @@ import app.universal.patch.manager.ui.model.StepCategory
 import app.universal.patch.manager.ui.model.signatureMetadataPatcherProgress
 import app.universal.patch.manager.ui.model.SelectedApp
 import app.universal.patch.manager.ui.viewmodel.PatcherViewModel
-import app.universal.patch.manager.data.room.apps.installed.InstallType
 import app.universal.patch.manager.util.Options
 import app.universal.patch.manager.util.PatchSelection
 import app.universal.patch.manager.domain.manager.PreferencesManager
@@ -149,7 +142,6 @@ fun PatcherScreen(
     val useCustomFilePicker by prefs.useCustomFilePicker.getAsState()
     val patchedApkExportDirectory by prefs.patchedApkExportLastDirectory.getAsState()
     val patcherLogExportDirectory by prefs.patcherLogExportLastDirectory.getAsState()
-    val rootMountDiagnosticsExportDirectory by prefs.rootMountDiagnosticsExportLastDirectory.getAsState()
     val patcherSplitSortMode by prefs.patcherSplitModuleSortMode.getAsState()
     val pickerScope = rememberCoroutineScope()
     val autoCollapsePatcherSteps by prefs.autoCollapsePatcherSteps.getAsState()
@@ -182,39 +174,17 @@ fun PatcherScreen(
     LaunchedEffect(patcherSucceeded) {
         if (patcherSucceeded == true) viewModel.maybeAutoInstall()
     }
-    val isMounting = viewModel.activeInstallType == InstallType.MOUNT
     val canInstall by remember { derivedStateOf {
         patcherSucceeded == true && !viewModel.signatureWorkflowRunning &&
             (viewModel.installedPackageName != null || !viewModel.isInstalling)
     } }
-    val supportsRootMount = viewModel.supportsRootMount
-    val mountModeSupportsRootMount = viewModel.usingMountInstall && supportsRootMount
-    var mountInstallerAvailable by remember { mutableStateOf(false) }
-    LaunchedEffect(mountModeSupportsRootMount) {
-        mountInstallerAvailable = if (mountModeSupportsRootMount) {
-            withContext(Dispatchers.IO) {
-                installerManager.describeEntry(
-                    InstallerManager.Token.AutoSaved,
-                    InstallerManager.InstallTarget.PATCHER
-                )?.availability?.available == true
-            }
-        } else {
-            false
-        }
-    }
-    val showMountFallbackMenu = false
     var showDismissConfirmationDialog by rememberSaveable { mutableStateOf(false) }
     var showInstallInProgressDialog by remember { mutableStateOf(false) }
     var showSavePatchedAppDialog by rememberSaveable { mutableStateOf(false) }
     var leaveToDashboardRequested by rememberSaveable { mutableStateOf(false) }
     var showLogActionsDialog by rememberSaveable { mutableStateOf(false) }
     var showLogExportPicker by rememberSaveable { mutableStateOf(false) }
-    var showRootDiagnosticsActionsDialog by rememberSaveable { mutableStateOf(false) }
-    var showRootDiagnosticsExportPicker by rememberSaveable { mutableStateOf(false) }
-    val rootDiagnosticsExportInProgress = viewModel.rootMountDiagnosticsExportInProgress
-    var pendingRootDiagnosticsFileName by rememberSaveable { mutableStateOf<String?>(null) }
     var showInstallerPicker by rememberSaveable { mutableStateOf(false) }
-    var showInstallDropdown by rememberSaveable { mutableStateOf(false) }
     var pendingLogExportFileName by rememberSaveable { mutableStateOf<String?>(null) }
     val fs: Filesystem = koinInject()
     val storageRoots = remember { fs.storageRoots() }
@@ -224,58 +194,10 @@ fun PatcherScreen(
     var pendingExportConfirmation by remember { mutableStateOf<PendingExportConfirmation?>(null) }
     var logExportFileDialogState by remember { mutableStateOf<LogExportDialogState?>(null) }
     var pendingLogExportConfirmation by remember { mutableStateOf<PendingLogExportConfirmation?>(null) }
-    var rootDiagnosticsExportFileDialogState by remember {
-        mutableStateOf<PatcherRootDiagnosticsExportDialogState?>(null)
-    }
-    var pendingRootDiagnosticsExportConfirmation by remember {
-        mutableStateOf<PendingPatcherRootDiagnosticsExportConfirmation?>(null)
-    }
-
-    LaunchedEffect(
-        viewModel.rootMountDiagnosticsFlowActive,
-        rootDiagnosticsExportInProgress,
-        pendingRootDiagnosticsFileName,
-        showRootDiagnosticsExportPicker,
-        rootDiagnosticsExportFileDialogState,
-        pendingRootDiagnosticsExportConfirmation
-    ) {
-        if (!viewModel.rootMountDiagnosticsFlowActive && !viewModel.hasRootMountDiagnostics) {
-            showRootDiagnosticsActionsDialog = false
-            showRootDiagnosticsExportPicker = false
-            rootDiagnosticsExportFileDialogState = null
-            pendingRootDiagnosticsExportConfirmation = null
-            pendingRootDiagnosticsFileName = null
-            return@LaunchedEffect
-        }
-        if (
-            viewModel.rootMountDiagnosticsFlowActive &&
-            viewModel.hasRootMountDiagnostics &&
-            !rootDiagnosticsExportInProgress &&
-            pendingRootDiagnosticsFileName == null &&
-            !showRootDiagnosticsActionsDialog &&
-            !showRootDiagnosticsExportPicker &&
-            rootDiagnosticsExportFileDialogState == null &&
-            pendingRootDiagnosticsExportConfirmation == null
-        ) {
-            showRootDiagnosticsActionsDialog = true
-        }
-    }
-
-
-
     val permissionLauncher =
         rememberLauncherForActivityResult(permissionContract) { granted ->
             if (granted) {
                 showExportPicker = true
-            }
-        }
-    val rootDiagnosticsPermissionLauncher =
-        rememberLauncherForActivityResult(permissionContract) { granted ->
-            if (granted) {
-                showRootDiagnosticsExportPicker = true
-            } else {
-                pendingRootDiagnosticsFileName = null
-                showRootDiagnosticsActionsDialog = true
             }
         }
     val exportDocumentLauncher = rememberLauncherForActivityResult(
@@ -306,29 +228,6 @@ fun PatcherScreen(
         showLogExportPicker = false
         pendingLogExportFileName = null
     }
-    val rootDiagnosticsDocumentLauncher = rememberLauncherForActivityResult(
-        contract = RememberedCreateDocument("text/plain") {
-            rootMountDiagnosticsExportDirectory.takeIf(String::isNotBlank)?.let(Uri::parse)
-        }
-    ) { uri ->
-        if (uri != null) {
-            pickerScope.launch {
-                prefs.rootMountDiagnosticsExportLastDirectory.update(
-                    uri.toPickerDirectoryUri().toString()
-                )
-            }
-            viewModel.exportRootMountDiagnosticsToUri(uri) { success ->
-                if (success) {
-                    showRootDiagnosticsExportPicker = false
-                } else {
-                    showRootDiagnosticsActionsDialog = true
-                }
-            }
-        } else {
-            showRootDiagnosticsActionsDialog = true
-        }
-        pendingRootDiagnosticsFileName = null
-    }
     fun openExportPicker() {
         if (useCustomFilePicker) {
             if (fs.hasStoragePermission()) {
@@ -340,33 +239,15 @@ fun PatcherScreen(
             exportDocumentLauncher.launch(exportFileName)
         }
     }
-    fun openRootDiagnosticsExportPicker() {
-        val fileName = FilenameUtils.timestampedLogFileName("root-mount-${viewModel.packageName}")
-        pendingRootDiagnosticsFileName = fileName
-        if (useCustomFilePicker) {
-            if (fs.hasStoragePermission()) {
-                showRootDiagnosticsExportPicker = true
-            } else {
-                rootDiagnosticsPermissionLauncher.launch(permissionName)
-            }
-        } else {
-            rootDiagnosticsDocumentLauncher.launch(fileName)
-        }
-    }
-
     LaunchedEffect(useCustomFilePicker) {
         if (!useCustomFilePicker) {
             showExportPicker = false
             showLogExportPicker = false
-            showRootDiagnosticsExportPicker = false
             exportFileDialogState = null
             pendingExportConfirmation = null
             logExportFileDialogState = null
             pendingLogExportConfirmation = null
             pendingLogExportFileName = null
-            rootDiagnosticsExportFileDialogState = null
-            pendingRootDiagnosticsExportConfirmation = null
-            pendingRootDiagnosticsFileName = null
         }
     }
 
@@ -442,14 +323,14 @@ fun PatcherScreen(
             title = {
                 Text(
                     stringResource(
-                        if (isMounting) R.string.patcher_mount_in_progress_title else R.string.patcher_install_in_progress_title
+                        R.string.patcher_install_in_progress_title
                     )
                 )
             },
             text = {
                 Text(
                     text = stringResource(
-                        if (isMounting) R.string.patcher_mount_in_progress else R.string.patcher_install_in_progress
+                        R.string.patcher_install_in_progress
                     ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -510,170 +391,6 @@ fun PatcherScreen(
                 pendingLogExportFileName = FilenameUtils.timestampedLogFileName("patcher")
                 showLogExportPicker = true
             }
-        )
-    }
-
-    if (showRootDiagnosticsActionsDialog) {
-        RootMountDiagnosticsActionsDialog(
-            onDismiss = {
-                showRootDiagnosticsActionsDialog = false
-                viewModel.clearRootMountDiagnosticsContext()
-            },
-            onCopy = {
-                showRootDiagnosticsActionsDialog = false
-                pickerScope.launch {
-                    try {
-                        val content = viewModel.readRootMountDiagnostics()
-                        if (content == null) {
-                            showRootDiagnosticsActionsDialog = true
-                            return@launch
-                        }
-                        val clipboard = context.getSystemService(ClipboardManager::class.java)
-                        if (clipboard == null) {
-                            context.toast(context.getString(R.string.root_mount_diagnostics_copy_failed))
-                            showRootDiagnosticsActionsDialog = true
-                            return@launch
-                        }
-                        clipboard.setPrimaryClip(
-                            ClipData.newPlainText("Root mount diagnostics", content)
-                        )
-                        context.toast(context.getString(R.string.root_mount_diagnostics_copy_success))
-                        viewModel.clearRootMountDiagnosticsContext()
-                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                        throw cancelled
-                    } catch (_: Exception) {
-                        context.toast(context.getString(R.string.root_mount_diagnostics_copy_failed))
-                        showRootDiagnosticsActionsDialog = true
-                    }
-                }
-            },
-            onExport = {
-                showRootDiagnosticsActionsDialog = false
-                openRootDiagnosticsExportPicker()
-            }
-        )
-    }
-
-    if (showRootDiagnosticsExportPicker && useCustomFilePicker) {
-        PathSelectorDialog(
-            roots = storageRoots,
-            onSelect = { path ->
-                if (path == null) {
-                    showRootDiagnosticsExportPicker = false
-                    pendingRootDiagnosticsFileName = null
-                    showRootDiagnosticsActionsDialog = true
-                }
-            },
-            fileFilter = { false },
-            allowDirectorySelection = true,
-            fileTypeLabel = ".txt",
-            confirmButtonText = stringResource(R.string.save),
-            onConfirm = { directory ->
-                rootDiagnosticsExportFileDialogState = PatcherRootDiagnosticsExportDialogState(
-                    directory = directory,
-                    fileName = pendingRootDiagnosticsFileName
-                        ?: FilenameUtils.timestampedLogFileName("root-mount-${viewModel.packageName}")
-                )
-            },
-            lastDirectoryPreference = prefs.rootMountDiagnosticsExportLastDirectory
-        )
-    }
-
-    rootDiagnosticsExportFileDialogState?.let { state ->
-        ExportRootDiagnosticsFileNameDialog(
-            initialName = state.fileName,
-            onDismiss = {
-                rootDiagnosticsExportFileDialogState = null
-                pendingRootDiagnosticsFileName = null
-            },
-            onConfirm = { fileName ->
-                val trimmedName = fileName.trim()
-                if (trimmedName.isBlank()) return@ExportRootDiagnosticsFileNameDialog
-                val sanitizedName = FilenameUtils.sanitize(trimmedName).trim('.')
-                if (sanitizedName.isBlank()) return@ExportRootDiagnosticsFileNameDialog
-                val finalName = if (sanitizedName.endsWith(".txt", ignoreCase = true)) {
-                    sanitizedName
-                } else {
-                    "$sanitizedName.txt"
-                }
-                rootDiagnosticsExportFileDialogState = null
-                pendingRootDiagnosticsFileName = null
-                val target = state.directory.resolve(finalName)
-                if (Files.exists(target)) {
-                    pendingRootDiagnosticsExportConfirmation =
-                        PendingPatcherRootDiagnosticsExportConfirmation(state.directory, finalName)
-                } else {
-                    viewModel.exportRootMountDiagnosticsToPath(target) { success ->
-                        if (success) {
-                            showRootDiagnosticsExportPicker = false
-                        }
-                    }
-                }
-            }
-        )
-    }
-
-    pendingRootDiagnosticsExportConfirmation?.let { state ->
-        ConfirmDialog(
-            onDismiss = {
-                pendingRootDiagnosticsExportConfirmation = null
-                rootDiagnosticsExportFileDialogState =
-                    PatcherRootDiagnosticsExportDialogState(state.directory, state.fileName)
-            },
-            onConfirm = {
-                pendingRootDiagnosticsExportConfirmation = null
-                viewModel.exportRootMountDiagnosticsToPath(
-                    state.directory.resolve(state.fileName)
-                ) { success ->
-                    if (success) {
-                        showRootDiagnosticsExportPicker = false
-                    }
-                }
-            },
-            title = stringResource(R.string.export_overwrite_title),
-            description = stringResource(R.string.export_overwrite_description, state.fileName),
-            icon = Icons.Outlined.WarningAmber
-        )
-    }
-
-    if (rootDiagnosticsExportInProgress) {
-        AlertDialog(
-            onDismissRequest = {},
-            icon = {
-                Icon(
-                    Icons.Outlined.Description,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
-                )
-            },
-            title = {
-                Text(
-                    stringResource(R.string.root_mount_diagnostics_save_title),
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            },
-            text = {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        stringResource(R.string.root_mount_diagnostics_exporting),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    LinearProgressIndicator(
-                        modifier = Modifier
-                            .fillMaxWidth(0.7f)
-                            .clip(RoundedCornerShape(999.dp))
-                    )
-                }
-            },
-            confirmButton = {},
-            dismissButton = {},
-            shape = MaterialTheme.shapes.extraLarge.withClassicCorner(28.dp)
         )
     }
 
@@ -1130,37 +847,12 @@ fun PatcherScreen(
         )
     }
 
-    viewModel.rootMountRecoveryMessage?.let { message ->
-        AlertDialog(
-            onDismissRequest = viewModel::clearRootMountRecoveryMessage,
-            title = { CenteredDialogTitle(stringResource(R.string.root_mount_recovered_title)) },
-            text = { Text(message) },
-            confirmButton = {
-                TextButton(onClick = viewModel::clearRootMountRecoveryMessage) {
-                    Text(stringResource(R.string.ok))
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.clearRootMountRecoveryMessageForDiagnostics()
-                        showRootDiagnosticsActionsDialog = true
-                    }
-                ) {
-                    Text(stringResource(R.string.root_mount_export_diagnostics))
-                }
-            }
-        )
-    }
-
     viewModel.installFailureMessage?.let { message ->
         AlertDialog(
             onDismissRequest = viewModel::dismissInstallFailureMessage,
             title = {
                 CenteredDialogTitle(
-                    stringResource(
-                        if (viewModel.hasRootMountDiagnostics) R.string.mount_app_fail_title else R.string.install_app_fail_title
-                    )
+                    stringResource(R.string.install_app_fail_title)
                 )
             },
             text = { Text(message) },
@@ -1169,51 +861,12 @@ fun PatcherScreen(
                     Text(stringResource(R.string.ok))
                 }
             },
-            dismissButton = {
-                if (viewModel.hasRootMountDiagnostics) {
-                    TextButton(
-                        onClick = {
-                            viewModel.dismissInstallFailureMessageForRootDiagnostics()
-                            showRootDiagnosticsActionsDialog = true
-                        }
-                    ) {
-                        Text(stringResource(R.string.root_mount_export_diagnostics))
-                    }
-                }
-            }
         )
     }
 
     viewModel.installStatus?.let { status ->
         when (status) {
-            PatcherViewModel.InstallCompletionStatus.InProgress -> {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    viewModel.rootMountPhase?.let { phase ->
-                        Text(
-                            text = stringResource(
-                                when (phase) {
-                                    RootMountPhase.PREPARING -> R.string.root_mount_phase_preparing
-                                    RootMountPhase.STOPPING_APP -> R.string.root_mount_phase_stopping
-                                    RootMountPhase.REMOVING_OLD_MOUNTS -> R.string.root_mount_phase_unmounting
-                                    RootMountPhase.SNAPSHOTTING -> R.string.root_mount_phase_snapshotting
-                                    RootMountPhase.INSTALLING_STOCK,
-                                    RootMountPhase.WAITING_FOR_PACKAGE_MANAGER -> R.string.root_mount_phase_stock_update
-                                    RootMountPhase.STAGING_PATCHED_PAYLOAD -> R.string.root_mount_phase_staging
-                                    RootMountPhase.MOUNTING -> R.string.root_mount_phase_mounting
-                                    RootMountPhase.VERIFYING -> R.string.root_mount_phase_verifying
-                                    RootMountPhase.COMMITTING -> R.string.root_mount_phase_committing
-                                    RootMountPhase.ROLLING_BACK -> R.string.root_mount_phase_rollback
-                                    RootMountPhase.COMPLETED -> R.string.root_mount_phase_completed
-                                }
-                            )
-                        )
-                    }
-                }
-            }
+            PatcherViewModel.InstallCompletionStatus.InProgress -> Unit
 
             is PatcherViewModel.InstallCompletionStatus.Success -> Unit
 
@@ -1228,9 +881,7 @@ fun PatcherScreen(
                         onDismissRequest = viewModel::dismissInstallFailureMessage,
                         title = {
                             CenteredDialogTitle(
-                                stringResource(
-                                    if (viewModel.hasRootMountDiagnostics) R.string.mount_app_fail_title else R.string.install_app_fail_title
-                                )
+                                stringResource(R.string.install_app_fail_title)
                             )
                         },
                         text = { Text(status.message) },
@@ -1239,18 +890,6 @@ fun PatcherScreen(
                                 Text(stringResource(R.string.ok))
                             }
                         },
-                        dismissButton = {
-                            if (viewModel.hasRootMountDiagnostics) {
-                                TextButton(
-                                    onClick = {
-                                        viewModel.dismissInstallFailureMessageForRootDiagnostics()
-                                        showRootDiagnosticsActionsDialog = true
-                                    }
-                                ) {
-                                    Text(stringResource(R.string.root_mount_export_diagnostics))
-                                }
-                            }
-                        }
                     )
                 }
             }
@@ -1291,37 +930,15 @@ fun PatcherScreen(
         }
     }
 
-    if (viewModel.rootDowngradeConfirmationPending) {
-        AlertDialog(
-            onDismissRequest = viewModel::dismissRootDowngradeConfirmation,
-            confirmButton = {
-                TextButton(onClick = viewModel::confirmRootDowngrade) {
-                    Text(stringResource(R.string.continue_))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = viewModel::dismissRootDowngradeConfirmation) {
-                    Text(stringResource(R.string.cancel))
-                }
-            },
-            title = { CenteredDialogTitle(stringResource(R.string.root_mount_downgrade_title)) },
-            text = { Text(stringResource(R.string.root_mount_downgrade_confirmation)) }
-        )
-    }
-
     if (showInstallerPicker) {
         InstallerPickerDialog(
             title = stringResource(R.string.installer_choose_for_this_install_title),
             options = installerManager.listEntries(
                 target = InstallerManager.InstallTarget.PATCHER,
                 includeNone = false
-            ).filter { entry ->
-                viewModel.isInstallerTokenSelectable(entry.token)
-            }.filterNot { entry ->
-                entry.token == InstallerManager.Token.AutoSaved && !supportsRootMount
-            },
+            ),
             onDismiss = { showInstallerPicker = false },
-            onConfirm = viewModel::installWithSelectedToken,
+            onConfirm = viewModel::installWithToken,
             onOpenShizuku = installerManager::openShizukuApp
         )
     }
@@ -1373,9 +990,6 @@ fun PatcherScreen(
                                                     when {
                                                         viewModel.isInstalling -> R.string.installing_ellipsis
                                                         viewModel.installedPackageName != null -> R.string.open_app
-                                                        viewModel.usingMountInstall &&
-                                                            mountInstallerAvailable && !viewModel.basePackageInstalled ->
-                                                            R.string.install_base_and_mount
                                                         else -> R.string.install_app
                                                     }
                                                 )
@@ -1393,11 +1007,6 @@ fun PatcherScreen(
                                                     Icons.AutoMirrored.Outlined.OpenInNew,
                                                     stringResource(R.string.open_app)
                                                 )
-                                                viewModel.usingMountInstall &&
-                                                    mountInstallerAvailable && !viewModel.basePackageInstalled -> Icon(
-                                                    Icons.Outlined.Layers,
-                                                    stringResource(R.string.install_base_and_mount)
-                                                )
                                                 else -> Icon(
                                                     Icons.Outlined.FileDownload,
                                                     stringResource(R.string.install_app)
@@ -1411,52 +1020,7 @@ fun PatcherScreen(
                                                 else -> viewModel.install()
                                             }
                                         },
-                                        shape = if (showMountFallbackMenu && !viewModel.isInstalling) {
-                                            RoundedCornerShape(
-                                                topStart = 16.dp,
-                                                bottomStart = 16.dp,
-                                                topEnd = 0.dp,
-                                                bottomEnd = 0.dp
-                                            )
-                                        } else {
-                                            MaterialTheme.shapes.large.withClassicCorner(16.dp)
-                                        }
-                                    )
-                                    if (showMountFallbackMenu && !viewModel.isInstalling) {
-                                        HapticFloatingActionButton(
-                                            onClick = { showInstallDropdown = true },
-                                            modifier = Modifier.size(56.dp),
-                                            shape = RoundedCornerShape(
-                                                topStart = 0.dp,
-                                                bottomStart = 0.dp,
-                                                topEnd = 16.dp,
-                                                bottomEnd = 16.dp
-                                            )
-                                        ) {
-                                            Icon(
-                                                Icons.Outlined.ArrowDropDown,
-                                                contentDescription = stringResource(R.string.install_base_and_mount),
-                                                modifier = Modifier.size(30.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                                DropdownMenu(
-                                    expanded = showInstallDropdown && showMountFallbackMenu && !viewModel.isInstalling,
-                                    onDismissRequest = { showInstallDropdown = false }
-                                ) {
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.install_base_and_mount)) },
-                                        leadingIcon = {
-                                            Icon(
-                                                Icons.Outlined.Layers,
-                                                contentDescription = null
-                                            )
-                                        },
-                                        onClick = {
-                                            showInstallDropdown = false
-                                            viewModel.installWithToken(InstallerManager.Token.AutoSaved)
-                                        }
+                                        shape = MaterialTheme.shapes.large.withClassicCorner(16.dp)
                                     )
                                 }
                             }
@@ -1701,16 +1265,6 @@ internal data class LogExportDialogState(
 )
 
 internal data class PendingLogExportConfirmation(
-    val directory: Path,
-    val fileName: String
-)
-
-private data class PatcherRootDiagnosticsExportDialogState(
-    val directory: Path,
-    val fileName: String
-)
-
-private data class PendingPatcherRootDiagnosticsExportConfirmation(
     val directory: Path,
     val fileName: String
 )
