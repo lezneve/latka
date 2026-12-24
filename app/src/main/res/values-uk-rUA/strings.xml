@@ -1474,7 +1474,7 @@
     <string name="patcher_stop_confirm_title">Стоп</string>
     <string name="patcher_stop_confirm_description">Ви впевнені, що хочете зупинити процес патчингу?</string>
     <string name="patcher_install_in_progress_title">Встановлення у процесі</string>
-    <string name="patcher_install_in_progress">Монтаж триває. будь ласка, зачекайте</string>
+    <string name="patcher_install_in_progress">Триває встановлення. Зачекайте.</string>
     <string name="patcher_install_in_progress_leave">Все одно вийти</string>
     <string name="patcher_install_in_progress_stay">Залишитися тут</string>
     <string name="execute_patches">Виконання патчів</string>

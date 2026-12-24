@@ -405,18 +405,6 @@ private fun ReVancedManager(
                 onAppClick = { packageName, action ->
                     navController.navigate(InstalledApplicationInfo(packageName, action))
                 },
-                onUpdatePatchedApp = { packageNames ->
-                    val requestId = batchPatcherVm.requestIdForPlan(packageNames)
-                    if (batchPatcherVm.canOpenPlan(packageNames = packageNames, requestId = requestId)) {
-                        navController.navigate(
-                            BatchPatcher(
-                                packageNames = packageNames,
-                                startImmediately = true,
-                                requestId = requestId
-                            )
-                        )
-                    }
-                },
                 onBatchPatch = { packageNames ->
                     val requestId = batchPatcherVm.requestIdForPlan(packageNames)
                     if (

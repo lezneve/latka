@@ -1307,7 +1307,7 @@ fun InstalledAppInfoScreen(
         }
     }
 
-    if (showLeaveInstallDialog) {
+    if (showLeaveInstallDialog && viewModel.isInstalling) {
         AlertDialog(
             onDismissRequest = { showLeaveInstallDialog = false },
             title = { CenteredDialogTitle(stringResource(R.string.patcher_install_in_progress_title)) },

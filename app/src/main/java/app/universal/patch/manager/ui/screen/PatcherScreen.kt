@@ -316,7 +316,7 @@ fun PatcherScreen(
         )
     }
 
-    if (showInstallInProgressDialog) {
+    if (showInstallInProgressDialog && viewModel.isInstalling) {
         AlertDialog(
             onDismissRequest = { showInstallInProgressDialog = false },
             icon = { Icon(Icons.Outlined.FileDownload, null) },

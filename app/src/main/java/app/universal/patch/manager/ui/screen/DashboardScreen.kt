@@ -277,7 +277,6 @@ fun DashboardScreen(
     onBundleDiscoveryClick: () -> Unit,
     onAppClick: (String, InstalledAppAction?) -> Unit,
     onBatchPatch: (List<String>) -> Unit,
-    onUpdatePatchedApp: (List<String>) -> Unit,
     onProfileLaunch: (PatchProfileLaunchData) -> Unit,
     bundleDeepLink: BundleDeepLink? = null,
     onBundleDeepLinkConsumed: () -> Unit = {},
@@ -414,10 +413,9 @@ fun DashboardScreen(
         mutableStateOf<Pair<String?, () -> Unit>?>(null)
     }
 
-    // The batch patcher already reruns an app with its saved patches, so one tap needs no new flow.
+    // One app goes through the ordinary repatch flow; the batch patcher needs at least two.
     fun updatePatchedApp(app: InstalledApp) {
-        val targets = selectedBatchTargetIdentifiers(installedApps, setOf(app.currentPackageName))
-        if (targets.isNotEmpty()) onUpdatePatchedApp(targets)
+        onAppClick(app.currentPackageName, InstalledAppAction.REPATCH)
     }
 
     fun runRepatchOrWarn(app: InstalledApp, action: () -> Unit) {
