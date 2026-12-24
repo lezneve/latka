@@ -35,7 +35,7 @@ jdk 17 and the android sdk. some dependencies come from github packages, so set 
 - tested on one android 14 emulator only.
 - patched google apps need microg to sign in and may not start without it.
 - apkmirror's pages can change and break the download.
-- the built-in engine catalog and the update check need a public repository; until then import engine apks from the release by hand.
+- an update from one released build to a newer one has not been tried yet.
 
 ## upstream
 
