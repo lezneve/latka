@@ -1,5 +1,6 @@
 package app.universal.patch.manager.ui.viewmodel
 
+import android.util.Log
 import android.annotation.SuppressLint
 import android.app.Application
 import android.content.ContentResolver
@@ -160,8 +161,9 @@ class DashboardViewModel(
                 if (networkInfo.isConnected()) runCatching { reVancedAPI.getAppUpdate(channel) } else null
             },
             publish = { result ->
-                if (result != null) uiSafe(app, R.string.failed_to_check_updates, "Failed to check for updates") {
-                    updatedManagerRelease = result.getOrThrow()
+                // A launch check nobody asked for fails quietly.
+                result?.onFailure { Log.w("DashboardViewModel", "Failed to check for updates", it) }?.onSuccess { update ->
+                    updatedManagerRelease = update
                     if (updatedManagerRelease == null && prefs.viewedManagerUpdateVersion.get().isNotEmpty()) {
                         prefs.viewedManagerUpdateVersion.update("")
                     }

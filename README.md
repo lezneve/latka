@@ -11,6 +11,7 @@ it grew out of [universal patch manager](https://github.com/Jman-Github/Universa
 - slims the patched apk before signing (on by default, switch in settings): keeps the native libraries for this phone's processor and the translations for its languages and english. a removed language cannot be chosen until you patch again. on one patched youtube 21.35.448 apk this took it from 216 to 100 MiB; one file, not a guarantee.
 - shows an apk map after patching: code, native libraries, resources and translations, assets and the rest, original against result, and the slowest patches. sizes are bytes inside the file, not the space the installed app takes.
 - installs through the system installer or shizuku.
+- checks this repository's releases for a newer version on launch (switch in settings) and from settings. the download is checked against its sha-256.
 
 apkmirror is read with one request at a time. a refusal or a human check stops the download; latka does not solve or bypass checks.
 

@@ -1537,7 +1537,7 @@
     <string name="ready_to_install_update">Готовий до встановлення оновлення</string>
     <string name="update_completed">Оновлення встановлено</string>
     <string name="install_update_manager_failed">Не вдалося встановити оновлення</string>
-    <string name="manual_update_check">Перевірте наявність оновлень</string>
+    <string name="manual_update_check">Перевірити оновлення</string>
     <string name="manual_update_check_description">Перевірка оновлень вручну</string>
     <string name="update_on_metered_connections">Оновлення з’єднань з обмеженнями</string>
     <string name="update_on_metered_connections_description">Дозволити оновлення менеджера, джерел та середовищ виконання через лімітні мережі</string>
@@ -2384,4 +2384,5 @@
     <string name="patch_time_title">Найдовші патчі</string>
     <string name="patch_time_seconds">%.1f с</string>
     <string name="patch_time_note">Власний час патчів: %1$.0f с, виміряно %2$d, ще %3$d — ні (результат лише наприкінці). Спільна підготовка й запис APK сюди не входять.</string>
+    <string name="update_checksum_mismatch">Завантажений файл не збігається з контрольною сумою релізу</string>
 </resources>

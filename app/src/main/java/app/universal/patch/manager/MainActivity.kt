@@ -867,7 +867,8 @@ private fun ReVancedManager(
             composable<Settings.Main> {
                 SettingsScreen(
                     onBackClick = navController::popBackStack,
-                    navigate = navController::navigate
+                    navigate = navController::navigate,
+                    onUpdateClick = { navController.navigate(Update()) }
                 )
             }
 

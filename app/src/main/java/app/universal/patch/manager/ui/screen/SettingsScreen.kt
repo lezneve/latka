@@ -18,7 +18,8 @@ import app.universal.patch.manager.ui.screen.settings.SettingsTopLevelContent
 @Composable
 fun SettingsScreen(
     onBackClick: () -> Unit,
-    navigate: (Settings.Destination) -> Unit
+    navigate: (Settings.Destination) -> Unit,
+    onUpdateClick: () -> Unit
 ) {
     val scrollBehavior = rememberAppBarScrollBehavior()
 
@@ -34,6 +35,7 @@ fun SettingsScreen(
     ) { paddingValues ->
         SettingsTopLevelContent(
             navigate = navigate,
+            onUpdateClick = onUpdateClick,
             modifier = Modifier
                 .padding(paddingValues)
                 .fillMaxSize()

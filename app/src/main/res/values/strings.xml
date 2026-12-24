@@ -2251,4 +2251,5 @@ Details: %2$s</string>
     <string name="patch_time_title">Slowest patches</string>
     <string name="patch_time_seconds">%.1f s</string>
     <string name="patch_time_note">Patches’ own time: %1$.0f s, %2$d timed, %3$d not (result only at the end). Shared preparation and writing the APK are not included.</string>
+    <string name="update_checksum_mismatch">The downloaded file does not match the release checksum</string>
 </resources>

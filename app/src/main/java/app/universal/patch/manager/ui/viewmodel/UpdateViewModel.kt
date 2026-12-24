@@ -1,5 +1,7 @@
 package app.universal.patch.manager.ui.viewmodel
 
+import java.io.IOException
+import app.universal.patch.manager.util.matchesSha256Digest
 import android.app.Application
 import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
@@ -160,6 +162,16 @@ class UpdateViewModel(
                         }
                         progressNotification.complete()
                         canResumeDownload = false
+                        if (!matchesSha256Digest(location, release.fileHash)) {
+                            // A bad file must not be resumed or installed later.
+                            location.delete()
+                            versionMarkerLocation.delete()
+                            currentDownloadVersion = null
+                            downloadedSize = 0L
+                            totalSize = 0L
+                            state = State.CAN_DOWNLOAD
+                            throw IOException(app.getString(R.string.update_checksum_mismatch))
+                        }
                         installUpdate()
                     } catch (error: CancellationException) {
                         progressNotification.cancel()

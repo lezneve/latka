@@ -304,7 +304,7 @@ class PreferencesManager(
     val runtimeRestoreRequest = stringPreference("runtime_restore_request", "")
     val runtimeSetupSelection = stringSetPreference("runtime_setup_selection", emptySet())
     val firstLaunch = booleanPreference("first_launch", true)
-    val managerAutoUpdates = managerNotificationPreference("manager_auto_updates") { enabled -> !enabled }
+    val managerAutoUpdates = managerNotificationPreference("manager_auto_updates", default = true) { enabled -> !enabled }
     val showManagerUpdateDialogOnLaunch = booleanPreference("show_manager_update_dialog_on_launch", true)
     val showManagerUpdateChangelog = booleanPreference("show_manager_update_changelog", true)
     val autoClearCacheInterval = enumPreference(
@@ -366,8 +366,9 @@ class PreferencesManager(
     // serialized transaction, just like the worker's final check and notification post.
     private fun managerNotificationPreference(
         name: String,
+        default: Boolean = false,
         invalidatesNotification: (Boolean) -> Boolean
-    ): Preference<Boolean> = object : BasePreference<Boolean>(dataStore, false) {
+    ): Preference<Boolean> = object : BasePreference<Boolean>(dataStore, default) {
         override val key = booleanPreferencesKey(name)
 
         override fun MutablePreferences.write(value: Boolean) {

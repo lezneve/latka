@@ -1,10 +1,12 @@
 package app.universal.patch.manager.network.api
 
+import app.universal.patch.manager.util.isNewerManagerVersion
 import android.net.Uri
 import android.os.Build
 import app.universal.patch.manager.domain.manager.PreferencesManager
 import app.universal.patch.manager.network.dto.*
 import app.universal.patch.manager.network.service.HttpService
+import app.universal.patch.manager.network.utils.getOrThrow
 import app.universal.patch.manager.network.utils.APIResponse
 import app.universal.patch.manager.network.utils.APIFailure
 import app.universal.patch.manager.network.utils.transform
@@ -140,7 +142,8 @@ class UpmAPI(
             signatureDownloadUrl = signatureUrl,
             pageUrl = "${config.htmlUrl}/releases/tag/${release.tagName}",
             description = description,
-            version = release.tagName
+            version = release.tagName,
+            fileHash = asset.digest
         )
     }
 
@@ -173,9 +176,10 @@ class UpmAPI(
         return fetchReleaseAsset(config, includePrerelease, ::isManagerAsset, ::pickManagerAsset, publishedAfter)
     }
 
-    // Upstream releases belong to a different app. Keep changelog and bundle lookups separate.
-    @Suppress("UNUSED_PARAMETER")
-    suspend fun getAppUpdate(prereleases: Boolean? = null): ReVancedAsset? = null
+    /** The newest latka release when it is newer than this build. A failed lookup throws. */
+    suspend fun getAppUpdate(prereleases: Boolean? = null): ReVancedAsset? =
+        getLatestAppInfo(prereleases = prereleases).getOrThrow()
+            .takeIf { isNewerManagerVersion(it.version, BuildConfig.VERSION_NAME) }
 
     suspend fun getPatchesUpdate(prerelease: Boolean): APIResponse<ReVancedAsset> {
         val currentRoute = if (prerelease) "patches/prerelease" else "patches"

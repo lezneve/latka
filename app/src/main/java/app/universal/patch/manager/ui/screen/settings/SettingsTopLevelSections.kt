@@ -1,5 +1,8 @@
 package app.universal.patch.manager.ui.screen.settings
 
+import androidx.compose.material.icons.outlined.Update
+import androidx.compose.material.icons.outlined.SystemUpdate
+import app.universal.patch.manager.network.api.UpmAPI
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Compress
 import android.Manifest
@@ -75,6 +78,7 @@ import org.koin.compose.koinInject
 @Composable
 internal fun SettingsTopLevelContent(
     navigate: (Settings.Destination) -> Unit,
+    onUpdateClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -86,6 +90,9 @@ internal fun SettingsTopLevelContent(
 
     val disablePatchCompatCheck by prefs.disablePatchVersionCompatCheck.getAsState()
     val slimApk by prefs.slimPatchedApk.getAsState()
+    val api: UpmAPI = koinInject()
+    val checkOnLaunch by prefs.managerAutoUpdates.getAsState()
+    var checkingUpdate by remember { mutableStateOf(false) }
     val allowSelectionChanges by prefs.disableSelectionWarning.getAsState()
     val autoInstallAfterPatching by prefs.autoInstallWithShizuku.getAsState()
     val shizukuInstallAsPlayStore by prefs.shizukuInstallAsPlayStore.getAsState()
@@ -421,6 +428,37 @@ internal fun SettingsTopLevelContent(
                     onLongClick = {
                         clipboard?.setPrimaryClip(ClipData.newPlainText("Version", versionLabel))
                         context.toast(copiedMessage)
+                    }
+                )
+                SettingsNavRow(
+                    title = stringResource(R.string.manual_update_check),
+                    subtitle = stringResource(
+                        if (checkingUpdate) R.string.update_check else R.string.manual_update_check_description
+                    ),
+                    icon = Icons.Outlined.SystemUpdate,
+                    showChevron = false,
+                    onClick = {
+                        if (!checkingUpdate) scope.launch {
+                            checkingUpdate = true
+                            runCatching { api.getAppUpdate() }
+                                .onSuccess {
+                                    if (it != null) onUpdateClick()
+                                    else context.toast(context.getString(R.string.no_update_available))
+                                }
+                                .onFailure {
+                                    context.toast(context.getString(R.string.failed_to_check_updates, it.message.orEmpty()))
+                                }
+                            checkingUpdate = false
+                        }
+                    }
+                )
+                SettingsSwitchRow(
+                    title = stringResource(R.string.update_checking_manager),
+                    subtitle = stringResource(R.string.update_checking_manager_description),
+                    icon = Icons.Outlined.Update,
+                    checked = checkOnLaunch,
+                    onCheckedChange = { enabled ->
+                        scope.launch { prefs.managerAutoUpdates.update(enabled) }
                     }
                 )
                 SettingsNavRow(
