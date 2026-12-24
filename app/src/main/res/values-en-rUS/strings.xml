@@ -2200,5 +2200,4 @@ Details: %2$s</string>
     <string name="preflight_microg">MicroG is not installed. The patched app will not start without it.</string>
     <string name="slim_apk">Slim APK</string>
     <string name="slim_apk_description">Keeps only this phone’s processor and languages, plus English. The patched app gets smaller and cannot switch to a removed language.</string>
-    <string name="slim_apk_result">Slimmed: %1$d → %2$d MB</string>
 </resources>

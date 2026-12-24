@@ -94,6 +94,10 @@ import app.universal.patch.manager.ui.component.patcher.PatcherInformation
 import app.universal.patch.manager.ui.component.patcher.FailedPatchNotice
 import app.universal.patch.manager.ui.component.patcher.MicroGNotice
 import app.universal.patch.manager.ui.component.patcher.PatcherInformationCard
+import app.universal.patch.manager.patcher.worker.PatchTimeReport
+import app.universal.patch.manager.ui.component.patcher.PatchTimeCard
+import app.universal.patch.manager.ui.component.patcher.ApkSizeComparison
+import app.universal.patch.manager.ui.component.patcher.ApkSizeCard
 import app.universal.patch.manager.ui.component.patcher.Steps
 import app.universal.patch.manager.ui.model.StepCategory
 import app.universal.patch.manager.ui.model.signatureMetadataPatcherProgress
@@ -1041,6 +1045,14 @@ fun PatcherScreen(
                 mutableStateSetOf<StepCategory>()
             }
 
+            // Held outside the list, so scrolling a card away does not reload it.
+            val apkSizes by produceState<ApkSizeComparison?>(null, patcherSucceeded) {
+                value = if (patcherSucceeded == true) viewModel.apkSizeComparison() else null
+            }
+            val patchTimes by produceState<PatchTimeReport?>(null, patcherSucceeded) {
+                value = if (patcherSucceeded == true) viewModel.patchTimeReport() else null
+            }
+
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -1070,6 +1082,8 @@ fun PatcherScreen(
                 }
                 if (patcherSucceeded == true) {
                     item(key = "microg") { MicroGNotice(viewModel.patchedApk) }
+                    apkSizes?.let { item(key = "apk-map") { ApkSizeCard(it) } }
+                    patchTimes?.let { item(key = "patch-time") { PatchTimeCard(it) } }
                 }
                 items(
                     items = steps.toList(),

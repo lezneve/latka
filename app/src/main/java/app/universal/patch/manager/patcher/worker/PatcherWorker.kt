@@ -79,7 +79,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import app.universal.patch.manager.patcher.util.ApkSlimmer
-import android.widget.Toast
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -1488,7 +1487,9 @@ class PatcherWorker(
                 applicationContext.getString(R.string.patcher_morphe_external_labels_update_required)
             } else null
 
+        val patchTimings = PatchTimings()
         val eventDispatcher: (ProgressEvent) -> Unit = eventDispatcher@{ rawEvent ->
+            patchTimings.record(rawEvent, SystemClock.elapsedRealtime())
             if (shouldSkipForegroundUpdates()) return@eventDispatcher
             val event = if (rawEvent is ProgressEvent.Failed) {
                 runtimeUpdateHint(rawEvent.error.stackTrace)?.let { hint ->
@@ -1516,6 +1517,7 @@ class PatcherWorker(
             signatureMetadataOutput?.delete()
             val output = File(args.output)
             output.patchedSelectionFile().delete()
+            PatchTimings.fileFor(output).delete()
             workerLogger.info("Patching session started elapsedRealtime=${startTime}ms")
             val autoSaveDownloads = prefs.autoSaveDownloaderApks.get()
 
@@ -1963,6 +1965,9 @@ class PatcherWorker(
                 }
             }
             Log.i(tag, "Patching succeeded".logFmt())
+            runCatching { patchTimings.write(PatchTimings.fileFor(output), patchNotificationSteps) }.onFailure {
+                Log.w(tag, "Failed to keep patch timings", it)
+            }
             val repatchSourcePath = runCatching {
                 fs.stageRepatchInputFile(inputFile).absolutePath
             }.onFailure { error ->
@@ -2131,13 +2136,6 @@ class PatcherWorker(
         val before = result.before / BYTES_PER_MB
         val after = result.after / BYTES_PER_MB
         logger.info("Slimmed APK: $before MB -> $after MB")
-        if (before > after) withContext(Dispatchers.Main) {
-            Toast.makeText(
-                applicationContext,
-                applicationContext.getString(R.string.slim_apk_result, before, after),
-                Toast.LENGTH_LONG
-            ).show()
-        }
     }
 
     companion object {

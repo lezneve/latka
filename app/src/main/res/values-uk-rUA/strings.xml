@@ -2373,5 +2373,15 @@
     <string name="patch_bundle_url_gitlab_https_required">URL джерел GitLab мають використовувати HTTPS.</string>
     <string name="slim_apk">Полегшити APK</string>
     <string name="slim_apk_description">Лишає тільки процесор і мови цього телефону та англійську. Пропатчений застосунок менший, але на вилучену мову не перемкнеться.</string>
-    <string name="slim_apk_result">Полегшено: %1$d → %2$d МБ</string>
+    <string name="apk_map_title">Карта APK</string>
+    <string name="apk_map_before">Було</string>
+    <string name="apk_map_after">Стало</string>
+    <string name="apk_map_code">Код</string>
+    <string name="apk_map_native">Нативні бібліотеки</string>
+    <string name="apk_map_resources">Ресурси й переклади</string>
+    <string name="apk_map_assets">Файли (assets)</string>
+    <string name="apk_map_other">Підпис та інше</string>
+    <string name="patch_time_title">Найдовші патчі</string>
+    <string name="patch_time_seconds">%.1f с</string>
+    <string name="patch_time_note">Власний час патчів: %1$.0f с, виміряно %2$d, ще %3$d — ні (результат лише наприкінці). Спільна підготовка й запис APK сюди не входять.</string>
 </resources>

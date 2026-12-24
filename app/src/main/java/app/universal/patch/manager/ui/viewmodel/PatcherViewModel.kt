@@ -1,5 +1,9 @@
 package app.universal.patch.manager.ui.viewmodel
 
+import app.universal.patch.manager.patcher.worker.PatchTimings
+import app.universal.patch.manager.patcher.worker.PatchTimeReport
+import app.universal.patch.manager.ui.component.patcher.ApkSizeComparison
+import app.universal.patch.manager.patcher.util.ApkSizeMap
 import app.universal.patch.manager.patcher.patch.PatchInstallerType
 import app.universal.patch.manager.data.platform.SharedApkFiles
 import app.universal.patch.manager.patcher.runtime.PatcherJvm
@@ -1919,6 +1923,28 @@ class PatcherViewModel(
     private val _patcherSucceeded = MediatorLiveData<Boolean?>()
     val patcherSucceeded: LiveData<Boolean?> get() = _patcherSucceeded
     val patchedApk: File get() = outputFile
+
+    suspend fun patchTimeReport(): PatchTimeReport? = withContext(Dispatchers.IO) {
+        PatchTimings.read(PatchTimings.fileFor(outputFile))
+    }
+
+    /** Null on any failure: the map is extra and must never disturb the patch result. */
+    suspend fun apkSizeComparison(): ApkSizeComparison? = withContext(Dispatchers.IO) {
+        runCatching {
+            val original = listOfNotNull(patchedRepatchSourcePath?.let(::File), inputFile,
+                (selectedApp as? SelectedApp.Local)?.file)
+                .map(SharedApkFiles::resolve)
+                .firstOrNull(File::isFile)
+            val before = original?.let { file ->
+                runCatching {
+                    val splits = SplitApkPreparer.splitApkEntryNames(file)
+                    if (splits.isEmpty()) ApkSizeMap.of(file)
+                    else ApkSizeMap.ofSplits(file, splits, tempDir)
+                }.getOrNull()
+            }
+            ApkSizeComparison(before, ApkSizeMap.of(outputFile))
+        }.getOrNull()
+    }
     private val _isPatchingActive = MediatorLiveData<Boolean>().apply { value = patcherWorkerId?.uuid != null }
     val isPatchingActive: LiveData<Boolean> get() = _isPatchingActive
     private var currentWorkSource: LiveData<WorkInfo?>? = null
