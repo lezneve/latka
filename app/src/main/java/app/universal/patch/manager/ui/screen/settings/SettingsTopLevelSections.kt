@@ -1,5 +1,7 @@
 package app.universal.patch.manager.ui.screen.settings
 
+import androidx.compose.material.icons.outlined.Checklist
+import androidx.compose.material.icons.outlined.Compress
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.ClipData
@@ -88,8 +90,9 @@ internal fun SettingsTopLevelContent(
     val rootInstaller: RootInstaller = koinInject()
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    val autoPatchEnabled by prefs.autoPatchEnabled.getAsState()
     val disablePatchCompatCheck by prefs.disablePatchVersionCompatCheck.getAsState()
+    val slimApk by prefs.slimPatchedApk.getAsState()
+    val allowSelectionChanges by prefs.disableSelectionWarning.getAsState()
     val autoInstallAfterPatching by prefs.autoInstallWithShizuku.getAsState()
     val shizukuInstallAsPlayStore by prefs.shizukuInstallAsPlayStore.getAsState()
     val autoUninstallWithShizuku by prefs.autoUninstallWithShizuku.getAsState()
@@ -239,11 +242,22 @@ internal fun SettingsTopLevelContent(
         item(key = "section-patches") {
             SettingsCard(stringResource(R.string.settings_section_patches)) {
                 SettingsSwitchRow(
-                    title = stringResource(R.string.auto_patch_enabled),
-                    subtitle = stringResource(R.string.auto_patch_enabled_description),
-                    icon = Icons.Outlined.Build,
-                    checked = autoPatchEnabled,
-                    onCheckedChange = { enabled -> scope.launch { prefs.updateAutoPatchEnabled(enabled) } }
+                    title = stringResource(R.string.slim_apk),
+                    subtitle = stringResource(R.string.slim_apk_description),
+                    icon = Icons.Outlined.Compress,
+                    checked = slimApk,
+                    onCheckedChange = { enabled ->
+                        scope.launch { prefs.slimPatchedApk.update(enabled) }
+                    }
+                )
+                SettingsSwitchRow(
+                    title = stringResource(R.string.patch_selection_safeguard),
+                    subtitle = stringResource(R.string.patch_selection_safeguard_description),
+                    icon = Icons.Outlined.Checklist,
+                    checked = allowSelectionChanges,
+                    onCheckedChange = { enabled ->
+                        scope.launch { prefs.disableSelectionWarning.update(enabled) }
+                    }
                 )
                 SettingsSwitchRow(
                     title = stringResource(R.string.patch_compat_check),

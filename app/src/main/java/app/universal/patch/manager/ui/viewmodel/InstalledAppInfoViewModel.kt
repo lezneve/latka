@@ -145,9 +145,7 @@ class InstalledAppInfoViewModel(
     private var externalInstallBaseline: Pair<Long?, Long?>? = null
     private var externalInstallStartTime: Long? = null
     private var externalPackageWasPresentAtStart: Boolean = false
-    private var installProgressToastJob: Job? = null
     private var installProgressToast: Toast? = null
-    private var uninstallProgressToastJob: Job? = null
     private var uninstallProgressToast: Toast? = null
     private var deferInstallProgressToasts = false
     private var deferUninstallProgressToasts = false
@@ -613,21 +611,13 @@ class InstalledAppInfoViewModel(
 
     private fun startInstallProgressToasts(mounting: Boolean = false) {
         if (deferInstallProgressToasts) return
-        if (installProgressToastJob?.isActive == true) return
+        if (installProgressToast != null) return
         isInstalling = true
         val messageRes = if (mounting) R.string.mounting_ellipsis else R.string.installing_ellipsis
-        installProgressToastJob = viewModelScope.launch {
-            while (isActive) {
-                installProgressToast?.cancel()
-                installProgressToast = context.showInstallProgressToast(context.getString(messageRes))
-                delay(INSTALL_PROGRESS_TOAST_INTERVAL_MS)
-            }
-        }
+        installProgressToast = context.showInstallProgressToast(context.getString(messageRes))
     }
 
     private fun stopInstallProgressToasts() {
-        installProgressToastJob?.cancel()
-        installProgressToastJob = null
         installProgressToast?.cancel()
         installProgressToast = null
         internalInstallTimeoutJob?.cancel()
@@ -645,19 +635,11 @@ class InstalledAppInfoViewModel(
 
     private fun startUninstallProgressToasts() {
         if (deferUninstallProgressToasts) return
-        if (uninstallProgressToastJob?.isActive == true) return
-        uninstallProgressToastJob = viewModelScope.launch {
-            while (isActive) {
-                uninstallProgressToast?.cancel()
-                uninstallProgressToast = context.showInstallProgressToast(context.getString(R.string.uninstalling_ellipsis))
-                delay(INSTALL_PROGRESS_TOAST_INTERVAL_MS)
-            }
-        }
+        if (uninstallProgressToast != null) return
+        uninstallProgressToast = context.showInstallProgressToast(context.getString(R.string.uninstalling_ellipsis))
     }
 
     private fun stopUninstallProgressToasts() {
-        uninstallProgressToastJob?.cancel()
-        uninstallProgressToastJob = null
         uninstallProgressToast?.cancel()
         uninstallProgressToast = null
         deferUninstallProgressToasts = false
@@ -1647,14 +1629,7 @@ class InstalledAppInfoViewModel(
         mountOperation = MountOperation.REPAIRING
         try {
             val progressMessage = context.getString(R.string.root_mount_repair_progress)
-            var progressToast = context.showInstallProgressToast(progressMessage)
-            val progressToastJob = launch {
-                while (isActive) {
-                    delay(INSTALL_PROGRESS_TOAST_INTERVAL_MS)
-                    progressToast?.cancel()
-                    progressToast = context.showInstallProgressToast(progressMessage)
-                }
-            }
+            val progressToast = context.showInstallProgressToast(progressMessage)
             try {
                 val packageName = resolveDevicePackageName(app)
                 val userId = android.os.Process.myUid() / 100_000
@@ -1691,8 +1666,7 @@ class InstalledAppInfoViewModel(
                 isMounted = rootInstaller.isAppMounted(packageName)
                 check(isMounted) { "Root mount could not be verified" }
             } finally {
-                progressToastJob.cancel()
-                progressToast?.cancel()
+                progressToast.cancel()
             }
             context.toast(context.getString(R.string.root_mount_repair_success))
         } catch (cancelled: CancellationException) {
@@ -2342,7 +2316,6 @@ class InstalledAppInfoViewModel(
         private const val EXTERNAL_INSTALLER_RESULT_GRACE_MS = 1500L
         private const val EXTERNAL_INSTALLER_POST_CLOSE_TIMEOUT_MS = 30_000L
         private const val INSTALL_MONITOR_POLL_MS = 1000L
-        private const val INSTALL_PROGRESS_TOAST_INTERVAL_MS = 2500L
     }
 }
 

@@ -130,7 +130,7 @@ fun PatcherRuntimePluginsSettingsScreen(
 
     LaunchedEffect(viewModel) {
         viewModel.acknowledgeNewPlugins()
-        viewModel.refreshPlugins()
+        viewModel.refreshPlugins(showIndicator = false)
     }
 
     if (showImportUrlDialog) {
@@ -162,7 +162,7 @@ fun PatcherRuntimePluginsSettingsScreen(
         modifier = Modifier.nestedScroll(topAppBarScrollBehavior.nestedScrollConnection)
     ) { padding ->
         PullToRefreshBox(
-            onRefresh = viewModel::refreshPlugins,
+            onRefresh = { viewModel.refreshPlugins() },
             isRefreshing = viewModel.isRefreshingPlugins,
             modifier = Modifier.padding(padding)
         ) {

@@ -480,17 +480,13 @@ fun AppSelectorScreen(
                         ?.takeIf { it.isNotBlank() }
                         ?: app.packageName
                     val version = app.packageInfo?.versionName?.takeIf { it.isNotBlank() }
-                    val subtitle = buildString {
-                        if (version != null) {
-                            append(version)
-                            append(" · ")
-                        }
-                        append(app.packageName)
-                        app.patches?.takeIf { it > 0 }?.let { count ->
-                            append(" · ")
-                            append(pluralStringResource(R.plurals.patch_count, count, count))
-                        }
+                    val patchCount = app.patches?.takeIf { it > 0 }?.let { count ->
+                        pluralStringResource(R.plurals.patch_count, count, count)
                     }
+                    val subtitle = listOf(
+                        listOfNotNull(version, patchCount).joinToString(" · "),
+                        app.packageName
+                    ).filter { it.isNotEmpty() }.joinToString("\n")
                     FlatActionRow(
                         title = label,
                         subtitle = subtitle,

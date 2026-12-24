@@ -1188,7 +1188,9 @@ class SelectedAppInfoViewModel(
     private data class PackageInfoResolution(
         val packageInfo: PackageInfo?,
         val labelOverride: String? = null,
-        val iconOverride: Drawable? = null
+        val iconOverride: Drawable? = null,
+        /** Describes the installed app, not the APK that will be downloaded and patched. */
+        val standIn: Boolean = false
     )
 
     private sealed interface LocalApkLoadResult {
@@ -1607,7 +1609,7 @@ class SelectedAppInfoViewModel(
                 }
                 downloaded?.let {
                     resolveLocalPackageInfo(downloadedAppRepository.getApkFileForApp(it))
-                } ?: PackageInfoResolution(pm.getPackageInfo(app.packageName))
+                } ?: PackageInfoResolution(pm.getPackageInfo(app.packageName), standIn = true)
             }
             else -> PackageInfoResolution(null)
         }
@@ -1640,7 +1642,9 @@ class SelectedAppInfoViewModel(
 
         val current = selectedApp
         val resolvedVersion = resolution.packageInfo?.versionName?.takeUnless(String::isNullOrBlank)
-        val resolvedVersionCode = resolution.packageInfo?.let(pm::getVersionCode)
+        // An installed app of the same version can be another build than the download.
+        val resolvedVersionCode = if (resolution.standIn) current.versionCode
+            else resolution.packageInfo?.let(pm::getVersionCode)
         if (resolution.packageInfo != null) {
             when (current) {
                 is SelectedApp.Local -> if (

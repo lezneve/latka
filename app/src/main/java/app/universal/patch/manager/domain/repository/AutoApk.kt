@@ -10,10 +10,10 @@ internal data class AutoApk(
     val conflict: Boolean
 ) {
     fun supportsInstalled(version: String, code: Long?): Boolean =
-        !conflict && (choices.isEmpty() || version in choices) && targets.any {
+        !conflict && (choices.isEmpty() || version in choices) && (targets.isEmpty() || targets.any {
             (it.versions.isNullOrEmpty() || version in it.versions) &&
                 it.versionCodes?.get(version)?.let { codes -> code in codes } != false
-        }
+        })
 }
 
 internal fun autoApk(

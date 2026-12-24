@@ -1,5 +1,10 @@
 package app.universal.patch.manager.ui.component.bundle
 
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.AssistChip
+import androidx.compose.ui.text.style.TextAlign
 import app.universal.patch.manager.ui.component.settings.ExpressiveSettingsCard
 import app.universal.patch.manager.ui.theme.LocalExpressiveDesign
 import app.universal.patch.manager.ui.component.design.IconButton
@@ -21,18 +26,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ArrowRight
-import androidx.compose.material.icons.automirrored.outlined.Send
-import androidx.compose.material.icons.outlined.Commit
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.Gavel
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Sell
 import androidx.compose.material.icons.outlined.Update
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -55,7 +54,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
@@ -303,7 +301,7 @@ fun BundleInformationDialog(
             containerColor = MaterialTheme.colorScheme.surface,
             topBar = {
                 BundleTopBar(
-                    title = src.displayTitle,
+                    title = "",
                     onBackClick = onDismissRequest,
                     backIcon = {
                         Icon(
@@ -358,50 +356,109 @@ fun BundleInformationDialog(
                     .fillMaxWidth()
                     .padding(paddingValues),
             ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Tag(Icons.Outlined.Sell, src.name)
-                    bundleManifestAttributes?.description?.let {
-                        Tag(Icons.Outlined.Description, it)
+                BundleHeader(
+                    src = src,
+                    engine = when (bundleInfo[src.uid]?.bundleType) {
+                        PatchBundleType.REVANCED -> "ReVanced"
+                        PatchBundleType.MORPHE -> "Morphe"
+                        PatchBundleType.RESEAM -> "Reseam"
+                        PatchBundleType.AMPLE -> "Ample"
+                        null -> null
                     }
-                    bundleManifestAttributes?.source?.let {
-                        Tag(Icons.Outlined.Commit, it)
-                    }
-                    bundleManifestAttributes?.author?.let {
-                        Tag(Icons.Outlined.Person, it)
-                    }
-                    bundleManifestAttributes?.contact?.let {
-                        Tag(Icons.AutoMirrored.Outlined.Send, it)
-                    }
-                    bundleManifestAttributes?.website?.let {
-                        Tag(Icons.Outlined.Language, it, isUrl = true)
-                    }
-                    bundleManifestAttributes?.license?.let {
-                        Tag(Icons.Outlined.Gavel, it)
-                    }
-                }
+                )
 
-                if (!LocalExpressiveDesign.current) {
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant
-                    )
+                BundleDetailsGroup {
+                    val patchesClickable = patchCount > 0
+                    BundleListItem(
+                        headlineText = stringResource(patches),
+                        supportingText = stringResource(view_patches),
+                        modifier = Modifier.clickable(
+                            enabled = patchesClickable,
+                            onClick = {
+                                viewCurrentBundlePatches = true
+                            }
+                        )
+                    ) {
+                        if (patchesClickable) {
+                            Icon(
+                                Icons.AutoMirrored.Outlined.ArrowRight,
+                                stringResource(patches)
+                            )
+                        }
+                    }
+
+                    src.asRemoteOrNull?.let {
+                        BundleListItem(
+                            headlineText = stringResource(R.string.bundle_latest_changelog),
+                            supportingText = stringResource(R.string.bundle_view_changelog),
+                            modifier = Modifier.clickable {
+                                viewBundleChangelog = true
+                            }
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Outlined.ArrowRight,
+                                stringResource(R.string.bundle_latest_changelog)
+                            )
+                        }
+
+                        if (supportsHistoricalChangelog) {
+                            val previousEntries = changelogHistory.drop(1)
+                            val hasPrevious = previousEntries.isNotEmpty()
+                            val previousSupportingText = when {
+                                changelogHistoryLoading -> stringResource(R.string.changelog_loading)
+                                changelogHistoryError != null && !hasPrevious ->
+                                    stringResource(R.string.bundle_changelog_error, changelogHistoryError?.simpleMessage().orEmpty())
+                                hasPrevious -> stringResource(R.string.bundle_view_previous_changelogs)
+                                changelogHistoryFetchedOnce && changelogHistoryError == null ->
+                                    stringResource(R.string.bundle_previous_changelogs_empty)
+                                else -> stringResource(R.string.bundle_view_previous_changelogs)
+                            }
+                            BundleListItem(
+                                headlineText = stringResource(R.string.bundle_previous_changelogs),
+                                supportingText = previousSupportingText,
+                                modifier = Modifier.clickable {
+                                    viewBundleChangelogHistory = true
+                                }
+                            ) {
+                                Icon(
+                                    Icons.AutoMirrored.Outlined.ArrowRight,
+                                    stringResource(R.string.bundle_previous_changelogs)
+                                )
+                            }
+                        }
+                    }
+
+                    src.error?.let {
+                        var showDialog by rememberSaveable {
+                            mutableStateOf(false)
+                        }
+                        if (showDialog) ExceptionViewerDialog(
+                            onDismiss = { showDialog = false },
+                            text = remember(it) { it.stackTraceToString() }
+                        )
+
+                        BundleListItem(
+                            headlineText = stringResource(R.string.patches_error),
+                            supportingText = stringResource(R.string.patches_error_description),
+                            trailingContent = {
+                                Icon(
+                                    Icons.AutoMirrored.Outlined.ArrowRight,
+                                    null
+                                )
+                            },
+                            modifier = Modifier.clickable { showDialog = true }
+                        )
+                    }
+                    if (src.state is PatchBundleSource.State.Missing && !isLocal) {
+                        BundleListItem(
+                            headlineText = stringResource(R.string.patches_error),
+                            supportingText = stringResource(R.string.patches_not_downloaded),
+                            modifier = Modifier.clickable(onClick = onUpdate)
+                        )
+                    }
                 }
 
                 BundleDetailsGroup {
-                    BundleListItem(
-                        headlineText = stringResource(R.string.bundle_type_label),
-                        supportingText = when (bundleInfo[src.uid]?.bundleType) {
-                            PatchBundleType.REVANCED -> stringResource(R.string.bundle_type_revanced)
-                            PatchBundleType.MORPHE -> stringResource(R.string.bundle_type_morphe)
-                            PatchBundleType.RESEAM -> stringResource(R.string.bundle_type_reseam)
-                            PatchBundleType.AMPLE -> stringResource(R.string.bundle_type_ample)
-                            null -> stringResource(field_not_set)
-                        }
-                    )
-
                     if (showDisplayNameDialog) {
                         TextInputDialog(
                             initial = src.displayName.orEmpty(),
@@ -634,95 +691,6 @@ fun BundleInformationDialog(
                             }
                         )
                     }
-
-                    val patchesClickable = patchCount > 0
-                    BundleListItem(
-                        headlineText = stringResource(patches),
-                        supportingText = stringResource(view_patches),
-                        modifier = Modifier.clickable(
-                            enabled = patchesClickable,
-                            onClick = {
-                                viewCurrentBundlePatches = true
-                            }
-                        )
-                    ) {
-                        if (patchesClickable) {
-                            Icon(
-                                Icons.AutoMirrored.Outlined.ArrowRight,
-                                stringResource(patches)
-                            )
-                        }
-                    }
-
-                    src.asRemoteOrNull?.let {
-                        BundleListItem(
-                            headlineText = stringResource(R.string.bundle_latest_changelog),
-                            supportingText = stringResource(R.string.bundle_view_changelog),
-                            modifier = Modifier.clickable {
-                                viewBundleChangelog = true
-                            }
-                        ) {
-                            Icon(
-                                Icons.AutoMirrored.Outlined.ArrowRight,
-                                stringResource(R.string.bundle_latest_changelog)
-                            )
-                        }
-
-                        if (supportsHistoricalChangelog) {
-                            val previousEntries = changelogHistory.drop(1)
-                            val hasPrevious = previousEntries.isNotEmpty()
-                            val previousSupportingText = when {
-                                changelogHistoryLoading -> stringResource(R.string.changelog_loading)
-                                changelogHistoryError != null && !hasPrevious ->
-                                    stringResource(R.string.bundle_changelog_error, changelogHistoryError?.simpleMessage().orEmpty())
-                                hasPrevious -> stringResource(R.string.bundle_view_previous_changelogs)
-                                changelogHistoryFetchedOnce && changelogHistoryError == null ->
-                                    stringResource(R.string.bundle_previous_changelogs_empty)
-                                else -> stringResource(R.string.bundle_view_previous_changelogs)
-                            }
-                            BundleListItem(
-                                headlineText = stringResource(R.string.bundle_previous_changelogs),
-                                supportingText = previousSupportingText,
-                                modifier = Modifier.clickable {
-                                    viewBundleChangelogHistory = true
-                                }
-                            ) {
-                                Icon(
-                                    Icons.AutoMirrored.Outlined.ArrowRight,
-                                    stringResource(R.string.bundle_previous_changelogs)
-                                )
-                            }
-                        }
-                    }
-
-                    src.error?.let {
-                        var showDialog by rememberSaveable {
-                            mutableStateOf(false)
-                        }
-                        if (showDialog) ExceptionViewerDialog(
-                            onDismiss = { showDialog = false },
-                            text = remember(it) { it.stackTraceToString() }
-                        )
-
-                        BundleListItem(
-                            headlineText = stringResource(R.string.patches_error),
-                            supportingText = stringResource(R.string.patches_error_description),
-                            trailingContent = {
-                                Icon(
-                                    Icons.AutoMirrored.Outlined.ArrowRight,
-                                    null
-                                )
-                            },
-                            modifier = Modifier.clickable { showDialog = true }
-                        )
-                    }
-                    if (src.state is PatchBundleSource.State.Missing && !isLocal) {
-                        BundleListItem(
-                            headlineText = stringResource(R.string.patches_error),
-                            supportingText = stringResource(R.string.patches_not_downloaded),
-                            modifier = Modifier.clickable(onClick = onUpdate)
-                        )
-                    }
                 }
             }
         }
@@ -739,38 +707,60 @@ private fun BundleDetailsGroup(content: @Composable () -> Unit) {
     }
 }
 
+/** Who this bundle is, in one glance. Manifest fields that are empty or "na" are left out. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Tag(
-    icon: ImageVector,
-    text: String,
-    isUrl: Boolean = false
-) {
+private fun BundleHeader(src: PatchBundleSource, engine: String?) {
+    val manifest = src.patchBundle?.manifestAttributes
+    fun String?.meaningful() = this?.trim()?.takeUnless {
+        it.isEmpty() || it.equals("na", ignoreCase = true) || it.equals("n/a", ignoreCase = true)
+    }
+    val version = src.version.meaningful()?.let { if (it.startsWith("v", ignoreCase = true)) it else "v$it" }
+    val meta = listOfNotNull(engine, version, manifest?.author.meaningful(), manifest?.license.meaningful()?.takeIf { it.length <= 16 })
+    val website = manifest?.website.meaningful()?.takeIf { it.startsWith("http") }
+    val contact = manifest?.contact.meaningful()?.takeUnless { it.startsWith("http") }
     val uriHandler = LocalUriHandler.current
 
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = if (isUrl) {
-            Modifier
-                .clickable {
-                    try {
-                        uriHandler.openUri(text)
-                    } catch (_: Exception) {
-                    }
-                }
-        } else
-            Modifier,
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 24.dp, end = 24.dp, bottom = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            modifier = Modifier.size(16.dp)
+        BundleSourceIcon(src, Modifier.size(72.dp))
+        Text(src.displayTitle, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+        if (meta.isNotEmpty()) Text(
+            meta.joinToString(" · "),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+            textAlign = TextAlign.Center
         )
-        Text(
-            text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (isUrl) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-        )
+        manifest?.description.meaningful()?.let {
+            Text(
+                it,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+        }
+        if (website != null || contact != null) FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+        ) {
+            website?.let { url ->
+                AssistChip(
+                    onClick = { runCatching { uriHandler.openUri(url) } },
+                    label = { Text(url.substringAfter("://").trimEnd('/'), maxLines = 1) },
+                    leadingIcon = { Icon(Icons.Outlined.Language, null, Modifier.size(18.dp)) }
+                )
+            }
+            contact?.let {
+                SelectionContainer {
+                    Text(it, style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.outline)
+                }
+            }
+        }
     }
 }
 

@@ -291,7 +291,6 @@ class BatchPatchCoordinator(
     internal val fallbackInstallRequests = fallbackInstallRequestChannel.receiveAsFlow()
     private var job: Job? = null
     private var installJob: Job? = null
-    private var installProgressToastJob: Job? = null
     private var installProgressToast: Toast? = null
     private var cancellation: CompletableDeferred<Unit>? = null
     private val pendingExternalInstaller =
@@ -1598,20 +1597,14 @@ class BatchPatchCoordinator(
     }
 
     private fun startInstallProgressToasts(mounting: Boolean) {
-        if (installProgressToastJob?.isActive == true) return
-        installProgressToastJob = scope.launch(Dispatchers.Main.immediate) {
-            val messageRes = if (mounting) R.string.mounting_ellipsis else R.string.installing_ellipsis
-            while (true) {
-                installProgressToast?.cancel()
-                installProgressToast = app.showInstallProgressToast(app.getString(messageRes))
-                delay(INSTALL_PROGRESS_TOAST_INTERVAL_MS)
-            }
+        if (installProgressToast != null) return
+        val messageRes = if (mounting) R.string.mounting_ellipsis else R.string.installing_ellipsis
+        scope.launch(Dispatchers.Main.immediate) {
+            installProgressToast = app.showInstallProgressToast(app.getString(messageRes))
         }
     }
 
     private fun stopInstallProgressToasts() {
-        installProgressToastJob?.cancel()
-        installProgressToastJob = null
         installProgressToast?.cancel()
         installProgressToast = null
     }
@@ -3379,7 +3372,6 @@ class BatchPatchCoordinator(
             EXTERNAL_INSTALL_PENDING_GRACE_MS + 5_000L
         const val EXTERNAL_INSTALL_VERIFY_TIMEOUT_MS = 15_000L
         const val EXTERNAL_INSTALL_VERIFY_POLL_MS = 250L
-        const val INSTALL_PROGRESS_TOAST_INTERVAL_MS = 2_500L
         const val SHIZUKU_UNINSTALL_VERIFY_TIMEOUT_MS = 15_000L
         const val SHIZUKU_UNINSTALL_VERIFY_POLL_MS = 250L
     }

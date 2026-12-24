@@ -116,6 +116,7 @@ class PreferencesManager(
     val gitHubPat = stringPreference("github_pat", "")
     val includeGitHubPatInExports = booleanPreference("include_github_pat_in_exports", false)
 
+    val slimPatchedApk = booleanPreference("slim_patched_apk", true)
     val stripUnusedNativeLibs = booleanPreference("strip_unused_native_libs", false)
     val skipUnneededSplitApks = booleanPreference("skip_unneeded_split_apks", false)
     val chooseSplitApksBeforePatching = booleanPreference("choose_split_apks_before_patching", false)
@@ -626,6 +627,7 @@ class PreferencesManager(
         val batchQueueAppSelectorSortMode: String? = null,
         val themePresetSelectionName: String? = null,
         val themePresetSelectionEnabled: Boolean? = null,
+        val slimPatchedApk: Boolean? = null,
         val stripUnusedNativeLibs: Boolean? = null,
         val skipUnneededSplitApks: Boolean? = null,
         val chooseSplitApksBeforePatching: Boolean? = null,
@@ -926,6 +928,7 @@ class PreferencesManager(
         }
 
         return snapshot.copy(
+            slimPatchedApk = slimPatchedApk.value,
             stripUnusedNativeLibs = stripUnusedNativeLibs.value,
             skipUnneededSplitApks = skipUnneededSplitApks.value,
             chooseSplitApksBeforePatching = chooseSplitApksBeforePatching.value,
@@ -1131,6 +1134,7 @@ class PreferencesManager(
 
     private fun EditorContext.importRuntimeAndInstallerSettings(snapshot: SettingsSnapshot) {
         snapshot.dashboardLsposedFabCollapsed?.let { dashboardLsposedFabCollapsed.value = it }
+        snapshot.slimPatchedApk?.let { slimPatchedApk.value = it }
         snapshot.stripUnusedNativeLibs?.let { stripUnusedNativeLibs.value = it }
         snapshot.skipUnneededSplitApks?.let { skipUnneededSplitApks.value = it }
         snapshot.chooseSplitApksBeforePatching?.let { chooseSplitApksBeforePatching.value = it }

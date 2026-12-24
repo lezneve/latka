@@ -48,6 +48,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -1191,7 +1192,6 @@ fun PatcherScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    CircularProgressIndicator()
                     viewModel.rootMountPhase?.let { phase ->
                         Text(
                             text = stringResource(
@@ -1215,32 +1215,7 @@ fun PatcherScreen(
                 }
             }
 
-            is PatcherViewModel.InstallCompletionStatus.Success -> {
-                AlertDialog(
-                    onDismissRequest = viewModel::clearInstallStatus,
-                    confirmButton = {
-                        TextButton(onClick = viewModel::clearInstallStatus) {
-                            Text(stringResource(R.string.ok))
-                        }
-                    },
-                    title = {
-                        Text(
-                            text = stringResource(R.string.install_app_success),
-                            modifier = Modifier.fillMaxWidth(),
-                            textAlign = TextAlign.Center
-                        )
-                    },
-                    text = {
-                        status.packageName?.let {
-                            Text(
-                                text = it,
-                                modifier = Modifier.fillMaxWidth(),
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                    }
-                )
-            }
+            is PatcherViewModel.InstallCompletionStatus.Success -> Unit
 
             is PatcherViewModel.InstallCompletionStatus.Failure -> {
                 if (viewModel.shouldSuppressInstallFailureDialog()) {
@@ -1396,7 +1371,7 @@ fun PatcherScreen(
                                             Text(
                                                 stringResource(
                                                     when {
-                                                        viewModel.isInstalling -> R.string.cancel
+                                                        viewModel.isInstalling -> R.string.installing_ellipsis
                                                         viewModel.installedPackageName != null -> R.string.open_app
                                                         viewModel.usingMountInstall &&
                                                             mountInstallerAvailable && !viewModel.basePackageInstalled ->
@@ -1408,9 +1383,11 @@ fun PatcherScreen(
                                         },
                                         icon = {
                                             when {
-                                                viewModel.isInstalling -> Icon(
-                                                    Icons.Outlined.Cancel,
-                                                    stringResource(R.string.cancel)
+                                                // still a button: tapping it cancels
+                                                viewModel.isInstalling -> CircularProgressIndicator(
+                                                    modifier = Modifier.size(24.dp),
+                                                    color = LocalContentColor.current,
+                                                    strokeWidth = 2.dp
                                                 )
                                                 viewModel.installedPackageName != null -> Icon(
                                                     Icons.AutoMirrored.Outlined.OpenInNew,

@@ -623,6 +623,7 @@
     <string name="patch_selection_no_selected_bundle_toast">No patches to deselect in %s</string>
     <string name="patch_selection_selected_all_toast">Selected all patches</string>
     <string name="patch_selection_select_all_empty_toast">No patches available to select</string>
+    <string name="patch_selection_other_build">These patches are for another version or build: %1$s. The filter can show them.</string>
     <string name="patch_selection_no_available_patches">No patches are available for this app.</string>
     <string name="patch_selection_no_patches_for_build">No patches are available for the %1$s build of this app.</string>
     <string name="patch_selection_patches_for_build">Showing patches for the %1$s build</string>
@@ -1092,7 +1093,6 @@ Patch profiles are not affected.</string>
     <string name="non_suggested_version_warning_description">The version of the app you have selected does not match the suggested version.\nPlease use the suggested version: %s\n\nTo continue anyway, disable \"Require suggested app version\" in the advanced settings.</string>
     <string name="universal_fallback_warning_title">Use universal patches?</string>
     <string name="universal_fallback_warning_description">This app version does not match package-specific suggested versions.\nOnly universal patches are currently compatible.\n\nContinue anyway and use universal patches?</string>
-    <string name="selection_warning_description">It is recommended to use the default patch selection and options. Changing them may result in unexpected issues.\n\nYou need to turn on \"Allow changing patch selection and options\" in the advanced settings before toggling patches.</string>
     <string name="patch_profile_save_action">Save patch profile</string>
     <string name="patch_profile_select_bundles_title">Select patch bundles</string>
     <string name="patch_profile_select_bundles_description">Choose the patch bundles to include in this profile.</string>
@@ -1547,7 +1547,7 @@ Details: %2$s</string>
     <string name="saved_app_abi_arm">ARM</string>
     <string name="saved_app_abi_x86">x86</string>
     <string name="saved_app_abi_x86_64">x86_64</string>
-    <string name="saved_app_abi_universal">Universal</string>
+    <string name="saved_app_abi_universal">All architectures</string>
     <string name="saved_app_abi_none">No native libs</string>
     <string name="saved_app_removed_toast">Removed saved patched app</string>
     <string name="saved_app_copy_removed_toast">Removed saved copy</string>
@@ -1754,8 +1754,8 @@ Details: %2$s</string>
     <string name="deselect_all">Deselect all</string>
     <string name="deselect_bundle">Deselect current bundle</string>
     <string name="select_patches_type_dialog_description">Add new patch bundles from URL or local files</string>
-    <string name="local_patches_description">Add patch bundles from local storage.</string>
-    <string name="remote_patches_description">Add patch bundles from URL. Patch bundles can automatically update.</string>
+    <string name="local_patches_description">A patch file on this device.</string>
+    <string name="remote_patches_description">A link to patches. This source can update itself.</string>
     <string name="recommended">Recommended</string>
     <string name="installation_failed_dialog_title">Installation failed</string>
     <string name="installation_cancelled_dialog_title">Installation cancelled</string>
@@ -2404,4 +2404,7 @@ Details: %2$s</string>
     <string name="update_patched_app">Update</string>
     <string name="preflight_low_storage">Only %1$s free. Patching may not finish.</string>
     <string name="preflight_microg">MicroG is not installed. The patched app will not start without it.</string>
+    <string name="slim_apk">Slim APK</string>
+    <string name="slim_apk_description">Keeps only this phone’s processor and languages, plus English. The patched app gets smaller and cannot switch to a removed language.</string>
+    <string name="slim_apk_result">Slimmed: %1$d → %2$d MB</string>
 </resources>

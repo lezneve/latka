@@ -399,11 +399,6 @@ fun PatchesSelectorScreen(
             viewModel.filter and SHOW_TYPE_FILTER != 0 || viewModel.filter and typeFilterMask != 0
         }
     }
-    val nonUniversalSelected by remember {
-        derivedStateOf {
-            typeFilterActive && viewModel.filter and SHOW_NON_UNIVERSAL != 0
-        }
-    }
     val currentBundleHasSelection by remember {
         derivedStateOf {
             val bundle = bundles.getOrNull(settledPageIndex)
@@ -1191,7 +1186,19 @@ fun PatchesSelectorScreen(
             emptyList()
         }
         if (regular.isEmpty() && universal.isEmpty() && incompatible.isEmpty()) {
-            val message = if (bundle.patches.isEmpty() && query.isBlank()) {
+            val hiddenBuilds = if (query.isBlank() && viewModel.filter and SHOW_INCOMPATIBLE == 0) {
+                incompatiblePatches.flatMap { it.compatiblePackages.orEmpty() }
+                    .filter { it.packageName == viewModel.appPackageName }
+                    .flatMap { target ->
+                        target.versions.orEmpty().map { version ->
+                            val codes = target.versionCodes?.get(version).orEmpty()
+                            if (codes.isEmpty()) version else "$version (${codes.sorted().joinToString()})"
+                        }
+                    }.distinct()
+            } else emptyList()
+            val message = if (hiddenBuilds.isNotEmpty()) {
+                context.getString(R.string.patch_selection_other_build, hiddenBuilds.joinToString())
+            } else if (bundle.patches.isEmpty() && query.isBlank()) {
                 val missingBuild = bundle.formFactor.takeIf { bundle.otherBuildPatches.isNotEmpty() }
                 context.noPatchesForBuild(missingBuild)
                     ?: context.getString(R.string.patch_selection_no_available_patches)
@@ -1203,7 +1210,12 @@ fun PatchesSelectorScreen(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(message, style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        message,
+                        style = MaterialTheme.typography.bodyLarge,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 24.dp)
+                    )
                 }
             }
             return
@@ -1312,15 +1324,9 @@ fun PatchesSelectorScreen(
             compatibleRows = universal.filter { it.isUngroupedRemainder() },
             quantityRes = R.plurals.universal_patches_quantity
         )
-        if (nonUniversalSelected) {
-            addRegular()
-            addIncompatible()
-            addUniversal()
-        } else {
-            addUniversal()
-            addRegular()
-            addIncompatible()
-        }
+        addRegular()
+        addIncompatible()
+        addUniversal()
 
         if (showCustomSections) {
             val compatibleByCategory = compatible.filterNot { it.name in newNames }.groupBy(PatchInfo::category)

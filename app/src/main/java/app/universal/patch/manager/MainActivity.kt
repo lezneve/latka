@@ -632,7 +632,6 @@ private fun ReVancedManager(
             val patcherVm = koinViewModel<PatcherViewModel> { parametersOf(params) }
             fun leavePatcher(cleanupLocalInput: Boolean, navigate: () -> Unit) {
                 if (navController.currentBackStackEntry !== it) return
-                patcherVm.suppressInstallProgressToasts()
                 patcherVm.onBack(cleanupLocalInput)
                 navigate()
             }

@@ -291,18 +291,12 @@ class PatchesSelectorViewModel(input: SelectedApplicationInfo.PatchesSelector.Vi
         }
 
         viewModelScope.launch {
-            if (prefs.disableSelectionWarning.get()) {
-                selectionWarningEnabled = false
-                return@launch
-            }
-
-            fun PatchBundleInfo.Scoped.hasDefaultPatches() =
-                patchSequence(allowIncompatiblePatches).any {
-                    isDefaultSelected(it)
+            prefs.disableSelectionWarning.flow.distinctUntilChanged().collect { allowed ->
+                // Don't show the warning if there are no default patches.
+                selectionWarningEnabled = !allowed && bundlesFlow.first().any { bundle ->
+                    bundle.patchSequence(allowIncompatiblePatches).any { isDefaultSelected(it) }
                 }
-
-            // Don't show the warning if there are no default patches.
-            selectionWarningEnabled = bundlesFlow.first().any(PatchBundleInfo.Scoped::hasDefaultPatches)
+            }
         }
 
         viewModelScope.launch {

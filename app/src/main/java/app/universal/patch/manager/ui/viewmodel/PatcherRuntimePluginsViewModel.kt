@@ -187,8 +187,9 @@ class PatcherRuntimePluginsViewModel(
 
     val availableRuntimeVersions = runtimePluginRepository.availableRuntimeVersions
 
-    fun refreshPlugins() = viewModelScope.launch {
-        reloadPlugins()
+    /** The pull indicator is only for a pull; opening the screen refreshes quietly. */
+    fun refreshPlugins(showIndicator: Boolean = true) = viewModelScope.launch {
+        reloadPlugins(showIndicator)
         try {
             runtimePluginRepository.updateCheck(background = false)
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
@@ -314,8 +315,8 @@ class PatcherRuntimePluginsViewModel(
         }
     }
 
-    private suspend fun reloadPlugins() {
-        isRefreshingPlugins = true
+    private suspend fun reloadPlugins(showIndicator: Boolean = true) {
+        isRefreshingPlugins = showIndicator
         try {
             runtimePluginRepository.reload()
         } catch (t: Throwable) {

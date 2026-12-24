@@ -102,7 +102,7 @@ fun ImportPatchBundleDialog(
     AlertDialogExtended(
         onDismissRequest = onDismiss,
         title = {
-            Text(stringResource(if (currentStep == 0) R.string.select else R.string.add_patches))
+            Text(stringResource(if (currentStep == 0) R.string.sources_add_source else R.string.add_patches))
         },
         text = {
             steps[currentStep]()
@@ -147,37 +147,31 @@ private fun SelectBundleTypeStep(
     onBundleTypeSelected: (BundleType) -> Unit
 ) {
     Column(
-        verticalArrangement = Arrangement.spacedBy(24.dp)
+        modifier = Modifier.padding(horizontal = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Text(
-            modifier = Modifier.padding(horizontal = 24.dp),
-            text = stringResource(R.string.select_patches_type_dialog_description)
+        ListItem(
+            modifier = Modifier.clip(MaterialTheme.shapes.large),
+            selected = bundleType == BundleType.Remote,
+            onClick = { onBundleTypeSelected(BundleType.Remote) },
+            headlineContent = { Text(stringResource(R.string.enter_url)) },
+            supportingContent = { Text(stringResource(R.string.remote_patches_description)) },
+            leadingContent = {
+                ListItemRadioButton(selected = bundleType == BundleType.Remote)
+            },
+            colors = transparentListItemColors
         )
-        Column {
-            ListItem(
-                selected = bundleType == BundleType.Remote,
-                onClick = { onBundleTypeSelected(BundleType.Remote) },
-                headlineContent = { Text(stringResource(R.string.enter_url)) },
-                overlineContent = { Text(stringResource(R.string.recommended)) },
-                supportingContent = { Text(stringResource(R.string.remote_patches_description)) },
-                leadingContent = {
-                    ListItemRadioButton(selected = bundleType == BundleType.Remote)
-                },
-                colors = transparentListItemColors
-            )
-            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-            ListItem(
-                selected = bundleType == BundleType.Local,
-                onClick = { onBundleTypeSelected(BundleType.Local) },
-                headlineContent = { Text(stringResource(R.string.select_from_storage)) },
-                supportingContent = { Text(stringResource(R.string.local_patches_description)) },
-                overlineContent = { },
-                leadingContent = {
-                    ListItemRadioButton(selected = bundleType == BundleType.Local)
-                },
-                colors = transparentListItemColors
-            )
-        }
+        ListItem(
+            modifier = Modifier.clip(MaterialTheme.shapes.large),
+            selected = bundleType == BundleType.Local,
+            onClick = { onBundleTypeSelected(BundleType.Local) },
+            headlineContent = { Text(stringResource(R.string.select_from_storage)) },
+            supportingContent = { Text(stringResource(R.string.local_patches_description)) },
+            leadingContent = {
+                ListItemRadioButton(selected = bundleType == BundleType.Local)
+            },
+            colors = transparentListItemColors
+        )
     }
 }
 

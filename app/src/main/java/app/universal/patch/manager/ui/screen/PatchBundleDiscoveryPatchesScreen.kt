@@ -55,10 +55,8 @@ import app.universal.patch.manager.patcher.patch.PatchInfo
 import app.universal.patch.manager.ui.component.AppTopBar
 import app.universal.patch.manager.ui.component.LazyColumnWithScrollbar
 import app.universal.patch.manager.ui.component.ShimmerBox
-import app.universal.patch.manager.ui.component.bundle.PACKAGE_ICON
 import app.universal.patch.manager.ui.component.bundle.PatchInfoChip
 import app.universal.patch.manager.ui.component.bundle.PatchItem
-import app.universal.patch.manager.ui.component.bundle.VERSION_ICON
 import app.universal.patch.manager.ui.component.settings.ExpressiveSettingsCard
 import app.universal.patch.manager.ui.viewmodel.BundleDiscoveryViewModel
 import app.universal.patch.manager.util.openUrl
@@ -402,10 +400,10 @@ private fun PatchBundlePatchItem(
                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                     ) {
                         PatchInfoChip(
-                            text = "$PACKAGE_ICON $anyPackageLabel"
+                            text = anyPackageLabel
                         )
                         PatchInfoChip(
-                            text = "$VERSION_ICON $anyVersionLabel"
+                            text = anyVersionLabel
                         )
                     }
                 } else {
@@ -437,7 +435,7 @@ private fun PatchBundlePatchItem(
                         ) {
                             PatchInfoChip(
                                 modifier = Modifier.align(androidx.compose.ui.Alignment.CenterVertically),
-                                text = "$PACKAGE_ICON $packageName",
+                                text = packageName,
                                 onClick = if (packageIsAny) {
                                     null
                                 } else {
@@ -455,7 +453,7 @@ private fun PatchBundlePatchItem(
                                         val searchable = !(packageIsAny && versionIsAny)
                                         PatchInfoChip(
                                             modifier = Modifier.align(androidx.compose.ui.Alignment.CenterVertically),
-                                            text = "$VERSION_ICON $version",
+                                            text = version,
                                             experimental = versionIsExperimental,
                                             onClick = if (!searchable) {
                                                 null
@@ -477,7 +475,7 @@ private fun PatchBundlePatchItem(
                                     val searchable = !(packageIsAny && versionIsAny)
                                     PatchInfoChip(
                                         modifier = Modifier.align(androidx.compose.ui.Alignment.CenterVertically),
-                                        text = "$VERSION_ICON $displayedVersion",
+                                        text = displayedVersion,
                                         experimental = versionIsExperimental,
                                         onClick = if (!searchable) {
                                             null

@@ -1133,7 +1133,7 @@ fun DownloadsSettingsScreen(
                     item {
                         Text(
                             stringResource(R.string.downloader_no_plugins_installed),
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                             textAlign = TextAlign.Center
                         )
                     }

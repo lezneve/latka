@@ -10,13 +10,16 @@ import java.io.File
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 
 /** Rebuild the ZIP directory while copying retained entry payloads without inflating them. */
 internal object NativeLibRawCopy {
     fun rewrite(
         input: File, output: File, keep: (String) -> Boolean, checkCancelled: () -> Unit,
-        onProgress: (Long, Long) -> Unit = { _, _ -> }
+        onProgress: (Long, Long) -> Unit = { _, _ -> },
+        /** New contents for named entries, written uncompressed and 4-byte aligned. */
+        replaceStored: Map<String, ByteArray> = emptyMap()
     ) {
         RandomAccessFile(input, "r").use { file ->
             val source = DataSources.asDataSource(file)
@@ -82,6 +85,17 @@ internal object NativeLibRawCopy {
                 }
                 for (record in retained) {
                     checkCancelled()
+                    val replacement = replaceStored[record.name]
+                    if (replacement != null) {
+                        val offset = position
+                        val (header, central) = storedEntry(record.name, replacement, offset)
+                        sink.consume(header, 0, header.size)
+                        sink.consume(replacement, 0, replacement.size)
+                        updated.add(central)
+                        completedWork += maxOf(1L, record.compressedSize)
+                        onProgress(completedWork, totalWork)
+                        continue
+                    }
                     val local = LocalFileRecord.getRecord(source, record, sections.zipCentralDirectoryOffset)
                     // apksig validates sizes, names and descriptor flags but not the LFH method.
                     val localMethod = source.getByteBuffer(record.localFileHeaderOffset + 8, 2)
@@ -147,5 +161,23 @@ internal object NativeLibRawCopy {
                 sink.consume(end)
             }
         }
+    }
+
+    /** Local header (padded so the data starts on a 4-byte boundary) and central record. */
+    private fun storedEntry(name: String, data: ByteArray, offset: Long): Pair<ByteArray, CentralDirectoryRecord> {
+        val bytes = name.toByteArray(Charsets.UTF_8)
+        val crc = CRC32().apply { update(data) }.value.toInt()
+        val padding = ((4 - (offset + 30 + bytes.size) % 4) % 4).toInt()
+        val local = ByteBuffer.allocate(30 + bytes.size + padding).order(ByteOrder.LITTLE_ENDIAN)
+        local.putInt(0x04034b50).putShort(20).putShort(0x0800).putShort(0).putInt(0x00210000)
+        local.putInt(crc).putInt(data.size).putInt(data.size)
+        local.putShort(bytes.size.toShort()).putShort(padding.toShort()).put(bytes)
+        val central = ByteBuffer.allocate(46 + bytes.size).order(ByteOrder.LITTLE_ENDIAN)
+        central.putInt(0x02014b50).putShort(20).putShort(20).putShort(0x0800).putShort(0).putInt(0x00210000)
+        central.putInt(crc).putInt(data.size).putInt(data.size)
+        central.putShort(bytes.size.toShort()).putShort(0).putShort(0).putShort(0).putShort(0).putInt(0)
+        central.putInt(offset.toInt()).put(bytes)
+        central.flip()
+        return local.array() to CentralDirectoryRecord.getRecord(central.order(ByteOrder.LITTLE_ENDIAN))
     }
 }

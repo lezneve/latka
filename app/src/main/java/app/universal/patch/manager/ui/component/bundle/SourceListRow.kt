@@ -1,8 +1,6 @@
 package app.universal.patch.manager.ui.component.bundle
 
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Source
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -18,7 +16,6 @@ import app.universal.patch.manager.domain.repository.PatchBundleRepository
 import app.universal.patch.manager.patcher.patch.PatchBundleInfo
 import app.universal.patch.manager.patcher.patch.PatchBundleType
 import app.universal.patch.manager.ui.component.FlatActionRow
-import app.universal.patch.manager.ui.component.FlatRowIcon
 import app.universal.patch.manager.ui.component.FlatStatusBadge
 import app.universal.patch.manager.ui.component.haptics.HapticCheckbox
 
@@ -65,10 +62,10 @@ internal fun SourceListRow(
     }
 
     val engineLabel = when (bundleInfo?.bundleType) {
-        PatchBundleType.MORPHE -> stringResource(R.string.bundle_type_morphe)
-        PatchBundleType.RESEAM -> stringResource(R.string.bundle_type_reseam)
-        PatchBundleType.REVANCED -> stringResource(R.string.bundle_type_revanced)
-        PatchBundleType.AMPLE -> stringResource(R.string.bundle_type_ample)
+        PatchBundleType.MORPHE -> "Morphe"
+        PatchBundleType.RESEAM -> "Reseam"
+        PatchBundleType.REVANCED -> "ReVanced"
+        PatchBundleType.AMPLE -> "Ample"
         null -> null
     }
     val versionLabel = src.version?.takeIf { it.isNotBlank() }?.let { version ->
@@ -103,7 +100,7 @@ internal fun SourceListRow(
                     modifier = Modifier.size(40.dp)
                 )
             } else {
-                FlatRowIcon(icon = Icons.Outlined.Source)
+                BundleSourceIcon(src, Modifier.size(44.dp))
             }
         },
         trailing = {

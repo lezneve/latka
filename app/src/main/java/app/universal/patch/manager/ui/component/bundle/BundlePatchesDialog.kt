@@ -217,10 +217,10 @@ fun PatchItem(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             PatchInfoChip(
-                                text = "$PACKAGE_ICON $anyPackageLabel"
+                                text = anyPackageLabel
                             )
                             PatchInfoChip(
-                                text = "$VERSION_ICON $anyVersionLabel"
+                                text = anyVersionLabel
                             )
                         }
                     } else {
@@ -256,7 +256,7 @@ fun PatchItem(
                             ) {
                                 PatchInfoChip(
                                     modifier = Modifier.align(Alignment.CenterVertically),
-                                    text = "$PACKAGE_ICON $packageName",
+                                    text = packageName,
                                     onClick = if (packageIsAny) {
                                         null
                                     } else {
@@ -275,7 +275,7 @@ fun PatchItem(
                                             val searchable = !(packageIsAny && versionIsAny)
                                             PatchInfoChip(
                                                 modifier = Modifier.align(Alignment.CenterVertically),
-                                                text = "$VERSION_ICON ${suggestedVersionLabel(
+                                                text = "${suggestedVersionLabel(
                                                     versionName = version,
                                                     versionCodes = compatiblePackage.versionCodes?.get(version).orEmpty()
                                                 )}",
@@ -307,7 +307,7 @@ fun PatchItem(
                                         val searchable = !(packageIsAny && versionIsAny)
                                         PatchInfoChip(
                                             modifier = Modifier.align(Alignment.CenterVertically),
-                                            text = "$VERSION_ICON ${suggestedVersionLabel(
+                                            text = "${suggestedVersionLabel(
                                                 versionName = displayedVersion,
                                                 versionCodes = compatiblePackage.versionCodes?.get(displayedVersion).orEmpty()
                                             )}",
@@ -475,8 +475,6 @@ fun PatchInfoChip(
     }
 }
 
-const val PACKAGE_ICON = "\uD83D\uDCE6"
-const val VERSION_ICON = "\uD83C\uDFAF"
 
 private fun isAnyPackageTag(value: String?, anyPackageLabel: String): Boolean {
     val normalized = value.orEmpty().trim().lowercase()

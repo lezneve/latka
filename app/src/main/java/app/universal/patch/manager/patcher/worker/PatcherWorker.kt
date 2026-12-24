@@ -83,6 +83,8 @@ import app.universal.patch.manager.util.tag
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import app.universal.patch.manager.patcher.util.ApkSlimmer
+import android.widget.Toast
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -1746,8 +1748,9 @@ class PatcherWorker(
                 bundleType == PatchBundleType.REVANCED &&
                     patchBundleRepository.selectionUsesRevancedPatcher22(args.selectedPatches)
             val patcherEngine = patcherEngineDisplayName(bundleType, useRevancedPatcher22)
-            val stripNativeLibs = prefs.stripUnusedNativeLibs.get()
-            val skipUnneededSplits = prefs.skipUnneededSplitApks.get()
+            val slimApk = prefs.slimPatchedApk.get()
+            val stripNativeLibs = slimApk || prefs.stripUnusedNativeLibs.get()
+            val skipUnneededSplits = slimApk || prefs.skipUnneededSplitApks.get()
             // Code adapted from Morphe, see third-party/NOTICE for more information.
             // https://github.com/MorpheApp/morphe-manager/pull/1088
             if (!args.skipApkSigning) keystoreManager.preloadSigner()
@@ -1941,6 +1944,8 @@ class PatcherWorker(
             executeSelectedRuntime()
             val appliedPayload = appliedSelection?.confirmedPayload()
 
+            if (slimApk) slimPatchedApk(patchedApk, checkCancelled, workerLogger)
+
             if (args.skipApkSigning) {
                 workerLogger.warn("APK signing skipped; saving unsigned output")
                 patchedApk.copyTo(File(args.output), overwrite = true)
@@ -2129,7 +2134,34 @@ class PatcherWorker(
         }
     }
 
+    /** A failed optimisation never fails a patch: the APK stays as the patcher wrote it. */
+    private suspend fun slimPatchedApk(apk: File, checkCancelled: () -> Unit, logger: Logger) {
+        val result = try {
+            if (SplitApkPreparer.isSplitArchive(apk)) return
+            runCancellableBlockingIo(checkCancelled) { ApkSlimmer.slim(apk, checkCancelled = checkCancelled) }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            logger.warn("Could not slim the APK: ${error.message}")
+            return
+        } catch (error: OutOfMemoryError) {
+            logger.warn("Could not slim the APK: not enough memory")
+            return
+        } ?: return
+        val before = result.before / BYTES_PER_MB
+        val after = result.after / BYTES_PER_MB
+        logger.info("Slimmed APK: $before MB -> $after MB")
+        if (before > after) withContext(Dispatchers.Main) {
+            Toast.makeText(
+                applicationContext,
+                applicationContext.getString(R.string.slim_apk_result, before, after),
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
     companion object {
+        private const val BYTES_PER_MB = 1024L * 1024
         @Volatile
         var backgroundExecutionActive: Boolean = false
             private set

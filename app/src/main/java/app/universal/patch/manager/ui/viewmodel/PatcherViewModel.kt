@@ -428,10 +428,6 @@ class PatcherViewModel(
     private var postTimeoutGraceJob: Job? = null
     private var activeInstallJob: Job? = null
     private var rootMountModeOverrideRefreshJob: Job? = null
-    private var installProgressToastJob: Job? = null
-    private var installProgressToast: Toast? = null
-    private var deferInstallProgressToasts = false
-    private var uninstallProgressToastJob: Job? = null
     private var uninstallProgressToast: Toast? = null
     private var deferUninstallProgressToasts = false
     private var pendingSignatureMismatchPlan: InstallerManager.InstallPlan? = null
@@ -774,7 +770,6 @@ class PatcherViewModel(
             externalInstallPresenceJob = null
             externalInstallBaseline = null
             internalInstallBaseline = null
-            stopInstallProgressToasts()
             activeInstallType = null
             suppressFailureAfterSuccess = false
             packageInstallerStatus = null
@@ -782,13 +777,9 @@ class PatcherViewModel(
             baselineInstallSignature = null
             dismissSignatureMismatchPrompt()
             stopUninstallProgressToasts()
-            deferInstallProgressToasts = false
         } else {
             postTimeoutGraceJob?.cancel()
             postTimeoutGraceJob = null
-            if (!deferInstallProgressToasts) {
-                startInstallProgressToasts()
-            }
             suppressFailureAfterSuccess = false
         }
     }
@@ -1516,7 +1507,6 @@ class PatcherViewModel(
 
     private fun cleanupFailedInstall() {
         updateInstallingState(false)
-        stopInstallProgressToasts()
         pendingExternalInstall?.let(installerManager::cleanup)
         pendingExternalInstall = null
         restorePendingExternalMountAsync()
@@ -1714,7 +1704,6 @@ class PatcherViewModel(
         plan: InstallerManager.InstallPlan
     ) {
         dismissSignatureMismatchPrompt()
-        stopInstallProgressToasts()
         if (isInstalling || installStatus != null) {
             updateInstallingState(false)
         } else {
@@ -1890,7 +1879,6 @@ class PatcherViewModel(
         installFailureMessage = null
         packageInstallerStatus = null
         updateInstallingState(false)
-        stopInstallProgressToasts()
         viewModelScope.launch {
             if (!awaitExternalMountRetirement(mountRetirement)) return@launch
             installedPackageName = packageName
@@ -2035,50 +2023,13 @@ class PatcherViewModel(
         return false
     }
 
-    private fun startInstallProgressToasts() {
-        if (installProgressToastJob?.isActive == true) return
-        installProgressToastJob = viewModelScope.launch {
-            while (isActive) {
-                val messageRes =
-                    if (activeInstallType == InstallType.MOUNT) R.string.mounting_ellipsis
-                    else R.string.installing_patched_app
-                installProgressToast?.cancel()
-                installProgressToast = app.showInstallProgressToast(app.getString(messageRes))
-                delay(INSTALL_PROGRESS_TOAST_INTERVAL_MS)
-            }
-        }
-    }
-
-    private fun enableInstallProgressToasts() {
-        if (!deferInstallProgressToasts) return
-        deferInstallProgressToasts = false
-        if (isInstalling) {
-            startInstallProgressToasts()
-        }
-    }
-
-    private fun stopInstallProgressToasts() {
-        installProgressToastJob?.cancel()
-        installProgressToastJob = null
-        installProgressToast?.cancel()
-        installProgressToast = null
-    }
-
     private fun startUninstallProgressToasts() {
         if (deferUninstallProgressToasts) return
-        if (uninstallProgressToastJob?.isActive == true) return
-        uninstallProgressToastJob = viewModelScope.launch {
-            while (isActive) {
-                uninstallProgressToast?.cancel()
-                uninstallProgressToast = app.showInstallProgressToast(app.getString(R.string.uninstalling_ellipsis))
-                delay(INSTALL_PROGRESS_TOAST_INTERVAL_MS)
-            }
-        }
+        if (uninstallProgressToast != null) return
+        uninstallProgressToast = app.showInstallProgressToast(app.getString(R.string.uninstalling_ellipsis))
     }
 
     private fun stopUninstallProgressToasts() {
-        uninstallProgressToastJob?.cancel()
-        uninstallProgressToastJob = null
         uninstallProgressToast?.cancel()
         uninstallProgressToast = null
         deferUninstallProgressToasts = false
@@ -2097,7 +2048,6 @@ class PatcherViewModel(
             }
         }
 
-    fun suppressInstallProgressToasts() = stopInstallProgressToasts()
 
     private val tempDir = savedStateHandle.saveable(key = "tempDir") {
         fs.uiTempDir.resolve("installer-${UUID.randomUUID()}").also { it.mkdirs() }
@@ -3972,7 +3922,6 @@ class PatcherViewModel(
                 rootMountDiagnosticsContext = null
             }
             activeInstallType = installType
-            deferInstallProgressToasts = installType != InstallType.MOUNT
             updateInstallingState(true)
             installStatus = InstallCompletionStatus.InProgress
 
@@ -4014,8 +3963,7 @@ class PatcherViewModel(
                     val result = try {
                         sessionInstaller.install(
                             outputFile,
-                            currentPackageInfo.packageName,
-                            ::enableInstallProgressToasts
+                            currentPackageInfo.packageName
                         )
                     } catch (_: InstallCancelledException) {
                         installStatus = null
@@ -4757,7 +4705,6 @@ class PatcherViewModel(
         externalPackageWasPresentAtStart = false
         expectedInstallSignature = null
         baselineInstallSignature = null
-        stopInstallProgressToasts()
         val customInstallerPackageName =
             (plan.token as? InstallerManager.Token.Component)
                 ?.componentName
@@ -5333,7 +5280,6 @@ class PatcherViewModel(
         signatureMismatchPackage = null
         pendingSignatureMismatchPackage = null
         pendingSignatureMismatchPlan = null
-        stopInstallProgressToasts()
         deferUninstallProgressToasts = true
         startUninstallProgressToasts()
         viewModelScope.launch {
@@ -6219,7 +6165,6 @@ class PatcherViewModel(
         private const val EXTERNAL_INSTALLER_RESULT_GRACE_MS = 1500L
         private const val EXTERNAL_INSTALLER_POST_CLOSE_TIMEOUT_MS = 30_000L
         private const val INSTALL_MONITOR_POLL_MS = 500L
-        private const val INSTALL_PROGRESS_TOAST_INTERVAL_MS = 2500L
         private const val SUPPRESS_FAILURE_AFTER_SUCCESS_MS = 5000L
         private const val PATCHER_LOG_ENTRY_SOFT_LIMIT = 9_000
         private const val PATCHER_LOG_ENTRY_HARD_LIMIT = 12_000

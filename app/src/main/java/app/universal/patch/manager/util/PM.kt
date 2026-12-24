@@ -105,7 +105,7 @@ class PM(
         }
 
         val installedApps = scope.async {
-            getInstalledPackages().map { packageInfo ->
+            getInstalledPackages().filter { it.hasCode() }.map { packageInfo ->
                 AppInfo(
                     packageInfo.packageName,
                     0,
@@ -134,6 +134,7 @@ class PM(
     val installedAppList = flow {
         emit(
             getInstalledPackages()
+                .filter { it.hasCode() }
                 .map { packageInfo ->
                     AppInfo(
                         packageName = packageInfo.packageName,
@@ -147,6 +148,10 @@ class PM(
                 )
         )
     }.flowOn(Dispatchers.IO)
+
+    // Resource overlays and other code-less packages have nothing to patch.
+    private fun PackageInfo.hasCode() =
+        applicationInfo?.let { it.flags and ApplicationInfo.FLAG_HAS_CODE != 0 } ?: true
 
     private fun getInstalledPackages(flags: Int = 0): List<PackageInfo> =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
